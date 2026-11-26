@@ -1,86 +1,50 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>2D Transformations</title>
-  <style>
-    :root {
-      color-scheme: light;
-      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      background: #f8fafc;
-      color: #0f172a;
-    }
-    * { box-sizing: border-box; }
-    body {
-      min-height: 100vh;
-      margin: 0;
-      display: grid;
-      place-items: center;
-      padding: 24px;
-      background:
-        radial-gradient(circle at top left, rgba(37, 99, 235, 0.10), transparent 38%),
-        linear-gradient(135deg, #f8fafc, #eef2ff);
-    }
-    main {
-      width: min(680px, 100%);
-      background: rgba(255, 255, 255, 0.96);
-      border: 1px solid #e2e8f0;
-      border-radius: 20px;
-      padding: clamp(24px, 5vw, 42px);
-      box-shadow: 0 18px 50px rgba(15, 23, 42, 0.12);
-    }
-    h1 {
-      margin: 0 0 8px;
-      font-size: clamp(28px, 6vw, 42px);
-      letter-spacing: -0.03em;
-    }
-    .subtitle {
-      margin: 0 0 28px;
-      color: #64748b;
-      line-height: 1.6;
-    }
-    nav {
-      display: grid;
-      gap: 12px;
-    }
-    a {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      min-height: 68px;
-      padding: 14px 18px;
-      border: 1px solid #cbd5e1;
-      border-radius: 14px;
-      background: #ffffff;
-      color: #1d4ed8;
-      text-decoration: none;
-      font-weight: 700;
-      transition: transform 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
-    }
-    a:hover, a:focus-visible {
-      transform: translateY(-2px);
-      border-color: #3b82f6;
-      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.12);
-      outline: none;
-    }
-    a span:last-child {
-      color: #94a3b8;
-      font-size: 20px;
-    }
-  </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2D Geometry &amp; Transformations</title>
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body>
-  <main>
-    <h1>2D Transformations</h1>
-    <p class="subtitle">Choose an interactive geometry explorer.</p>
-    <nav aria-label="Transformation explorers">
-      <a href="1.html"><span>1 — Triangle Translation Explorer</span><span aria-hidden="true">→</span></a>
-      <a href="2.html"><span>2 — Triangle Rotation Explorer</span><span aria-hidden="true">→</span></a>
-      <a href="3.html"><span>3 — Triangle Reflection Explorer</span><span aria-hidden="true">→</span></a>
-      <a href="4.html"><span>4 — Lines of Symmetry Explorer</span><span aria-hidden="true">→</span></a>
-    </nav>
+<body class="min-h-screen bg-slate-50 flex items-center justify-center p-4 sm:p-8">
+
+  <!-- Minimal grid displaying only the 4 clickable PNG images at native (non-upscaled) size -->
+  <main class="max-w-6xl w-full">
+    <div id="cardsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-6 place-items-center">
+      <!-- Image links injected dynamically -->
+    </div>
   </main>
+
+  <script>
+    (function () {
+      const MODULES = [
+        { file: '1.html', image: '1.png' },
+        { file: '2.html', image: '2.png' },
+        { file: '3.html', image: '3.png' },
+        { file: '4.html', image: '4.png' }
+      ];
+
+      const cardsGrid = document.getElementById('cardsGrid');
+
+      MODULES.forEach((mod) => {
+        const link = document.createElement('a');
+        link.href = mod.file;
+        link.className =
+          'inline-flex items-center justify-center bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-lg hover:border-blue-400 transition-all';
+
+        link.innerHTML = `
+          <img
+            src="${mod.image}"
+            alt="${mod.file}"
+            onerror="this.onerror=null;this.src='https://placehold.co/640x360/f1f5f9/334155?text=${encodeURIComponent(mod.image)}';"
+            class="max-w-full h-auto block"
+          />
+        `;
+
+        cardsGrid.appendChild(link);
+      });
+    })();
+  </script>
 </body>
 </html>
