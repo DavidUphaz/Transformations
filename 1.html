@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2D Triangle Translation Explorer</title>
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Google Font: Inter & JetBrains Mono for crisp math numbers -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Custom styling for range sliders and smooth layout */
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    canvas {
+      touch-action: none; /* Prevent browser scroll when dragging vertices on touchscreens */
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: #e2e8f0;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -5px;
+      background-color: #2563eb;
+      height: 16px;
+      width: 16px;
+      border-radius: 50%;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+      transition: transform 0.1s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+    input[type="range"].amber-slider::-webkit-slider-thumb {
+      background-color: #d97706;
+    }
+    /* Hide number input spinners for cleaner UI */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+
+  <!-- Top Header Bar -->
+  <header class="bg-white border-b border-slate-200 px-4 py-3 sm:px-6 flex flex-wrap items-center justify-between gap-3 shadow-sm z-10">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm">
+        <!-- Triangle Translation Icon -->
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="3 17 9 7 15 17 3 17" />
+          <path d="M14 7h7v7" />
+          <path d="M13 15l8-8" />
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 leading-tight">2D Triangle Translation</h1>
+        <p class="text-xs text-slate-500 hidden sm:block">Drag vertices A, B, C to reshape • Use keyboard Arrow keys (← ↑ ↓ →) to translate by 1 unit</p>
+      </div>
+    </div>
+
+    <!-- Quick View & Snap Toggles -->
+    <div class="flex items-center gap-2 sm:gap-3">
+      <label class="inline-flex items-center gap-2 bg-slate-100 hover:bg-slate-200/70 transition px-3 py-1.5 rounded-lg cursor-pointer select-none text-xs sm:text-sm font-medium text-slate-700">
+        <input type="checkbox" id="snapToggle" checked class="rounded text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer">
+        <span>Snap to Grid</span>
+      </label>
+
+      <button id="centerViewBtn" title="Reset Zoom & Pan" class="inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition shadow-sm">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/><path d="M3 12h3m12 0h3M12 3v3m0 12v3"/>
+        </svg>
+        <span>Reset View</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content Workspace -->
+  <main class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+
+    <!-- Left / Top Interactive Canvas Container -->
+    <section class="relative flex-1 min-h-[380px] sm:min-h-[460px] lg:min-h-0 bg-white flex flex-col">
+      <!-- Canvas Wrapper -->
+      <div id="canvasContainer" class="relative flex-1 w-full h-full overflow-hidden">
+        <canvas id="gridCanvas"></canvas>
+
+        <!-- Floating Zoom Controls (Bottom Right of Canvas) -->
+        <div class="absolute bottom-3 right-3 flex items-center gap-1 bg-white/95 backdrop-blur-sm border border-slate-200 rounded-xl p-1 shadow-sm">
+          <button id="zoomOutBtn" aria-label="Zoom out" class="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-slate-100 text-slate-700 font-bold text-lg transition">−</button>
+          <span id="zoomLevelText" class="text-xs font-mono text-slate-600 px-1.5 select-none">100%</span>
+          <button id="zoomInBtn" aria-label="Zoom in" class="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-slate-100 text-slate-700 font-bold text-lg transition">+</button>
+        </div>
+      </div>
+
+      <!-- Bottom Quick Display Options Bar -->
+      <div class="bg-slate-100/90 border-t border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer select-none">
+          <input type="checkbox" id="showRaysToggle" checked class="rounded text-amber-600 focus:ring-amber-500 w-4 h-4 cursor-pointer">
+          <span>Show AA', BB', CC' translation rays</span>
+        </label>
+        <div class="flex items-center gap-1.5 text-xs text-slate-600 font-medium">
+          <span>Use</span>
+          <kbd class="px-1.5 py-0.5 text-[11px] font-mono font-semibold bg-white border border-slate-300 rounded shadow-xs text-slate-700">←</kbd>
+          <kbd class="px-1.5 py-0.5 text-[11px] font-mono font-semibold bg-white border border-slate-300 rounded shadow-xs text-slate-700">↑</kbd>
+          <kbd class="px-1.5 py-0.5 text-[11px] font-mono font-semibold bg-white border border-slate-300 rounded shadow-xs text-slate-700">↓</kbd>
+          <kbd class="px-1.5 py-0.5 text-[11px] font-mono font-semibold bg-white border border-slate-300 rounded shadow-xs text-slate-700">→</kbd>
+          <span>to shift 1 grid unit</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Control Sidebar -->
+    <aside class="w-full lg:w-[390px] xl:w-[420px] bg-slate-50 border-t lg:border-t-0 lg:border-l border-slate-200 p-4 sm:p-5 overflow-y-auto flex flex-col gap-4">
+
+      <!-- Card 1: Coordinate Display Options & Rule Summary -->
+        <!-- Rule Summary Header -->
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Coordinates & Rule</h2>
+          <span id="ruleBadge" class="font-mono text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 px-2.5 py-1 rounded-lg">
+            (x, y) → (x + 0, y + 0)
+          </span>
+        </div>
+
+        <!-- Toggle Switches for Canvas Coordinate Labels -->
+        <div class="grid grid-cols-2 gap-2.5 mb-3">
+          <label class="flex items-center justify-between bg-blue-50/70 hover:bg-blue-50 border border-blue-200/80 rounded-xl px-3 py-2 cursor-pointer transition">
+            <span class="text-xs font-semibold text-blue-900">Original (A,B,C)</span>
+            <input type="checkbox" id="showOrigCoords" checked class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer">
+          </label>
+          <label class="flex items-center justify-between bg-emerald-50/70 hover:bg-emerald-50 border border-emerald-200/80 rounded-xl px-3 py-2 cursor-pointer transition">
+            <span class="text-xs font-semibold text-emerald-900">Image (A',B',C')</span>
+            <input type="checkbox" id="showImgCoords" checked class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer">
+          </label>
+        </div>
+
+        <!-- Live Vertex Mapping Table -->
+        <div class="bg-slate-50 rounded-xl border border-slate-200/80 overflow-hidden">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-100/80 text-slate-600 font-semibold border-b border-slate-200">
+              <tr>
+                <th class="py-1.5 px-3">Vertex</th>
+                <th class="py-1.5 px-2 text-blue-700">Original</th>
+                <th class="py-1.5 px-2 text-center text-slate-400">→</th>
+                <th class="py-1.5 px-3 text-emerald-700 text-right">Translated</th>
+              </tr>
+            </thead>
+            <tbody id="mappingTableBody" class="divide-y divide-slate-200/70 font-mono text-[11px]">
+              <!-- Populated dynamically via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Card 2: Independent X & Y Translation Controls -->
+      <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+            <h2 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Independent X & Y Translation</h2>
+          </div>
+          <button id="zeroVectorBtn" class="text-xs font-medium text-amber-700 hover:text-amber-800 hover:underline">Reset ⟨0, 0⟩</button>
+        </div>
+
+        <!-- Keyboard Arrow Key Hint Banner -->
+        <div class="mb-3 flex items-center justify-between bg-amber-50/90 border border-amber-200/80 rounded-xl px-3 py-2 text-xs text-amber-900">
+          <span class="font-medium">Keyboard Control: <strong class="font-semibold">1 grid unit / press</strong></span>
+          <div class="flex items-center gap-1 font-mono text-[11px]">
+            <kbd id="keyHintLeft" class="px-1.5 py-0.5 bg-white border border-amber-300 rounded shadow-xs transition-colors">←</kbd>
+            <kbd id="keyHintUp" class="px-1.5 py-0.5 bg-white border border-amber-300 rounded shadow-xs transition-colors">↑</kbd>
+            <kbd id="keyHintDown" class="px-1.5 py-0.5 bg-white border border-amber-300 rounded shadow-xs transition-colors">↓</kbd>
+            <kbd id="keyHintRight" class="px-1.5 py-0.5 bg-white border border-amber-300 rounded shadow-xs transition-colors">→</kbd>
+          </div>
+        </div>
+
+        <div class="space-y-4">
+          <!-- Independent X-Axis Control (dx) -->
+          <div class="bg-slate-50/90 rounded-xl p-3 border border-slate-200/80">
+            <div class="flex items-center justify-between text-xs mb-2">
+              <label for="dxSlider" class="font-semibold text-slate-700">Horizontal X-Shift (<span class="font-mono font-bold text-amber-700">dx</span>)</label>
+              <div class="flex items-center gap-1">
+                <button type="button" id="dxDecBtn" aria-label="Decrease dx by 1" class="w-7 h-7 flex items-center justify-center rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-bold transition">−1</button>
+                <input type="number" id="dxInput" step="0.5" min="-25" max="25" value="0" class="w-16 text-right font-mono text-xs font-semibold bg-white border border-slate-300 rounded-lg px-2 py-1 focus:outline-none focus:border-amber-500">
+                <button type="button" id="dxIncBtn" aria-label="Increase dx by 1" class="w-7 h-7 flex items-center justify-center rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-bold transition">+1</button>
+              </div>
+            </div>
+            <input type="range" id="dxSlider" min="-12" max="12" step="0.5" value="0" class="w-full amber-slider">
+          </div>
+
+          <!-- Independent Y-Axis Control (dy) -->
+          <div class="bg-slate-50/90 rounded-xl p-3 border border-slate-200/80">
+            <div class="flex items-center justify-between text-xs mb-2">
+              <label for="dySlider" class="font-semibold text-slate-700">Vertical Y-Shift (<span class="font-mono font-bold text-amber-700">dy</span>)</label>
+              <div class="flex items-center gap-1">
+                <button type="button" id="dyDecBtn" aria-label="Decrease dy by 1" class="w-7 h-7 flex items-center justify-center rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-bold transition">−1</button>
+                <input type="number" id="dyInput" step="0.5" min="-25" max="25" value="0" class="w-16 text-right font-mono text-xs font-semibold bg-white border border-slate-300 rounded-lg px-2 py-1 focus:outline-none focus:border-amber-500">
+                <button type="button" id="dyIncBtn" aria-label="Increase dy by 1" class="w-7 h-7 flex items-center justify-center rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-bold transition">+1</button>
+              </div>
+            </div>
+            <input type="range" id="dySlider" min="-12" max="12" step="0.5" value="0" class="w-full amber-slider">
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 3: Edit Original Triangle Vertices -->
+      <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
+            <h2 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Original Triangle △ABC</h2>
+          </div>
+          <!-- Preset Shapes Dropdown -->
+          <select id="presetSelect" aria-label="Choose preset triangle" class="text-xs font-medium bg-slate-100 hover:bg-slate-200/70 text-slate-700 rounded-lg px-2.5 py-1 border border-slate-200 focus:outline-none cursor-pointer">
+            <option value="custom">Presets...</option>
+            <option value="default">Scalene (Default)</option>
+            <option value="right">Right Triangle</option>
+            <option value="isosceles">Isosceles Triangle</option>
+            <option value="quadrant3">Quadrant III Triangle</option>
+          </select>
+        </div>
+
+        <div class="space-y-2.5">
+          <!-- Vertex A -->
+          <div class="flex items-center justify-between bg-slate-50 rounded-xl px-3 py-2 border border-slate-200/70">
+            <span class="text-xs font-bold text-blue-700 w-16">Vertex A</span>
+            <div class="flex items-center gap-2">
+              <label class="text-xs text-slate-500 font-mono">x:</label>
+              <input type="number" id="axInput" step="0.5" value="-4" class="w-16 font-mono text-xs font-semibold bg-white border border-slate-300 rounded-lg px-2 py-1 text-center focus:outline-none focus:border-blue-500">
+              <label class="text-xs text-slate-500 font-mono ml-1">y:</label>
+              <input type="number" id="ayInput" step="0.5" value="-2" class="w-16 font-mono text-xs font-semibold bg-white border border-slate-300 rounded-lg px-2 py-1 text-center focus:outline-none focus:border-blue-500">
+            </div>
+          </div>
+
+          <!-- Vertex B -->
+          <div class="flex items-center justify-between bg-slate-50 rounded-xl px-3 py-2 border border-slate-200/70">
+            <span class="text-xs font-bold text-blue-700 w-16">Vertex B</span>
+            <div class="flex items-center gap-2">
+              <label class="text-xs text-slate-500 font-mono">x:</label>
+              <input type="number" id="bxInput" step="0.5" value="-1" class="w-16 font-mono text-xs font-semibold bg-white border border-slate-300 rounded-lg px-2 py-1 text-center focus:outline-none focus:border-blue-500">
+              <label class="text-xs text-slate-500 font-mono ml-1">y:</label>
+              <input type="number" id="byInput" step="0.5" value="3" class="w-16 font-mono text-xs font-semibold bg-white border border-slate-300 rounded-lg px-2 py-1 text-center focus:outline-none focus:border-blue-500">
+            </div>
+          </div>
+
+          <!-- Vertex C -->
+          <div class="flex items-center justify-between bg-slate-50 rounded-xl px-3 py-2 border border-slate-200/70">
+            <span class="text-xs font-bold text-blue-700 w-16">Vertex C</span>
+            <div class="flex items-center gap-2">
+              <label class="text-xs text-slate-500 font-mono">x:</label>
+              <input type="number" id="cxInput" step="0.5" value="1" class="w-16 font-mono text-xs font-semibold bg-white border border-slate-300 rounded-lg px-2 py-1 text-center focus:outline-none focus:border-blue-500">
+              <label class="text-xs text-slate-500 font-mono ml-1">y:</label>
+              <input type="number" id="cyInput" step="0.5" value="-1" class="w-16 font-mono text-xs font-semibold bg-white border border-slate-300 rounded-lg px-2 py-1 text-center focus:outline-none focus:border-blue-500">
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </aside>
+  </main>
+
+  <script>
+    /**
+     * Interactive 2D Triangle Translation Explorer
+     * Self-contained HTML5 Canvas Geometry Application
+     */
+    (function () {
+      // --- DOM Elements ---
+      const canvas = document.getElementById('gridCanvas');
+      const ctx = canvas.getContext('2d');
+      const canvasContainer = document.getElementById('canvasContainer');
+
+      // Toggles & Buttons
+      const snapToggle = document.getElementById('snapToggle');
+      const showOrigCoords = document.getElementById('showOrigCoords');
+      const showImgCoords = document.getElementById('showImgCoords');
+      const showRaysToggle = document.getElementById('showRaysToggle');
+      const centerViewBtn = document.getElementById('centerViewBtn');
+      const zoomInBtn = document.getElementById('zoomInBtn');
+      const zoomOutBtn = document.getElementById('zoomOutBtn');
+      const zoomLevelText = document.getElementById('zoomLevelText');
+      const zeroVectorBtn = document.getElementById('zeroVectorBtn');
+      const presetSelect = document.getElementById('presetSelect');
+
+      // Vector Inputs & Step Buttons
+      const dxSlider = document.getElementById('dxSlider');
+      const dxInput = document.getElementById('dxInput');
+      const dxDecBtn = document.getElementById('dxDecBtn');
+      const dxIncBtn = document.getElementById('dxIncBtn');
+      const dySlider = document.getElementById('dySlider');
+      const dyInput = document.getElementById('dyInput');
+      const dyDecBtn = document.getElementById('dyDecBtn');
+      const dyIncBtn = document.getElementById('dyIncBtn');
+
+      // Vertex Inputs
+      const vertexInputs = {
+        A: { x: document.getElementById('axInput'), y: document.getElementById('ayInput') },
+        B: { x: document.getElementById('bxInput'), y: document.getElementById('byInput') },
+        C: { x: document.getElementById('cxInput'), y: document.getElementById('cyInput') },
+      };
+
+      // Summary Displays
+      const ruleBadge = document.getElementById('ruleBadge');
+      const mappingTableBody = document.getElementById('mappingTableBody');
+
+      // --- Application State ---
+      const state = {
+        vertices: {
+          A: { x: -4, y: -2 },
+          B: { x: -1, y: 3 },
+          C: { x: 1, y: -1 },
+        },
+        vector: { dx: 0, dy: 0 },
+        // Viewport camera state
+        pixelsPerUnit: 36,
+        basePixelsPerUnit: 36,
+        panX: 0, // offset in screen pixels from canvas center
+        panY: 0,
+        // Interaction state
+        draggingTarget: null, // 'A', 'B', 'C', or 'PAN'
+        hoveredTarget: null,
+        panStart: { x: 0, y: 0 },
+      };
+
+      // --- Coordinate Conversion Helpers ---
+      function worldToScreen(wx, wy) {
+        const rect = canvasContainer.getBoundingClientRect();
+        const cx = rect.width / 2 + state.panX;
+        const cy = rect.height / 2 + state.panY;
+        return {
+          x: cx + wx * state.pixelsPerUnit,
+          y: cy - wy * state.pixelsPerUnit,
+        };
+      }
+
+      function screenToWorld(sx, sy) {
+        const rect = canvasContainer.getBoundingClientRect();
+        const cx = rect.width / 2 + state.panX;
+        const cy = rect.height / 2 + state.panY;
+        return {
+          x: (sx - cx) / state.pixelsPerUnit,
+          y: (cy - sy) / state.pixelsPerUnit,
+        };
+      }
+
+      function formatNum(n) {
+        return Number(Math.round(n * 100) / 100).toString();
+      }
+
+      function formatSigned(n) {
+        const val = Math.round(n * 100) / 100;
+        if (val > 0) return `+ ${val}`;
+        if (val < 0) return `- ${Math.abs(val)}`;
+        return `+ 0`;
+      }
+
+      // --- UI Synchronization ---
+      function syncUI() {
+        // Sync vector inputs & sliders
+        dxSlider.value = Math.max(-12, Math.min(12, state.vector.dx));
+        dxInput.value = formatNum(state.vector.dx);
+        dySlider.value = Math.max(-12, Math.min(12, state.vector.dy));
+        dyInput.value = formatNum(state.vector.dy);
+
+        // Sync vertex inputs
+        for (const key of ['A', 'B', 'C']) {
+          vertexInputs[key].x.value = formatNum(state.vertices[key].x);
+          vertexInputs[key].y.value = formatNum(state.vertices[key].y);
+        }
+
+        // Update rule badge
+        ruleBadge.textContent = `(x, y) → (x ${formatSigned(state.vector.dx)}, y ${formatSigned(state.vector.dy)})`;
+
+        // Update mapping table
+        let rowsHtml = '';
+        for (const key of ['A', 'B', 'C']) {
+          const orig = state.vertices[key];
+          const img = {
+            x: orig.x + state.vector.dx,
+            y: orig.y + state.vector.dy,
+          };
+          rowsHtml += `
+            <tr class="hover:bg-white transition-colors">
+              <td class="py-1.5 px-3 font-sans font-bold text-slate-700">${key} → ${key}'</td>
+              <td class="py-1.5 px-2 text-blue-700 font-semibold">(${formatNum(orig.x)}, ${formatNum(orig.y)})</td>
+              <td class="py-1.5 px-2 text-center text-slate-400">→</td>
+              <td class="py-1.5 px-3 text-emerald-700 font-semibold text-right">(${formatNum(img.x)}, ${formatNum(img.y)})</td>
+            </tr>
+          `;
+        }
+        mappingTableBody.innerHTML = rowsHtml;
+
+        // Update zoom badge
+        const zoomPct = Math.round((state.pixelsPerUnit / state.basePixelsPerUnit) * 100);
+        zoomLevelText.textContent = `${zoomPct}%`;
+      }
+
+      // --- Canvas Drawing Utilities ---
+      function resizeCanvas() {
+        const rect = canvasContainer.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = rect.width * dpr;
+        canvas.height = rect.height * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        draw();
+      }
+
+      function drawArrowHead(fromX, fromY, toX, toY, size, color) {
+        const angle = Math.atan2(toY - fromY, toX - fromX);
+        ctx.save();
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(toX, toY);
+        ctx.lineTo(
+          toX - size * Math.cos(angle - Math.PI / 6),
+          toY - size * Math.sin(angle - Math.PI / 6)
+        );
+        ctx.lineTo(
+          toX - size * Math.cos(angle + Math.PI / 6),
+          toY - size * Math.sin(angle + Math.PI / 6)
+        );
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawPolygon(points, fillStyle, strokeStyle, lineWidth, dashed) {
+        ctx.save();
+        if (dashed) ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.moveTo(points[0].x, points[0].y);
+        ctx.lineTo(points[1].x, points[1].y);
+        ctx.lineTo(points[2].x, points[2].y);
+        ctx.closePath();
+        ctx.fillStyle = fillStyle;
+        ctx.fill();
+        ctx.lineWidth = lineWidth;
+        ctx.strokeStyle = strokeStyle;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawVertexBadge(screenPt, label, coordText, color, isHovered, isDragging, isImage = false) {
+        ctx.save();
+
+        // Outer halo when hovered or dragged
+        if (isHovered || isDragging) {
+          ctx.beginPath();
+          ctx.arc(screenPt.x, screenPt.y, 13, 0, Math.PI * 2);
+          ctx.fillStyle = color + '33';
+          ctx.fill();
+        }
+
+        // Main vertex circle (slightly smaller for image so both rings show when overlapping)
+        ctx.beginPath();
+        ctx.arc(screenPt.x, screenPt.y, isImage ? 5 : 7, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+
+        // Label + optional coordinate pill (offset image pill below vertex when overlapping)
+        const fullText = coordText ? `${label} ${coordText}` : label;
+        ctx.font = '700 13px "JetBrains Mono", monospace';
+        const textWidth = ctx.measureText(fullText).width;
+        const padX = 8;
+        const boxW = textWidth + padX * 2;
+        const boxH = 24;
+        const boxX = screenPt.x + 11;
+        const boxY = isImage ? screenPt.y + 6 : screenPt.y - 28;
+
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.roundRect(boxX, boxY, boxW, boxH, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = color;
+        ctx.textBaseline = 'middle';
+        ctx.fillText(fullText, boxX + padX, boxY + boxH / 2 + 0.5);
+
+        ctx.restore();
+      }
+
+      function drawGrid(width, height) {
+        const origin = worldToScreen(0, 0);
+        const step = state.pixelsPerUnit;
+
+        // Determine grid interval based on zoom level
+        let unitStep = 1;
+        if (step < 18) unitStep = 5;
+        else if (step < 28) unitStep = 2;
+        else if (step > 85) unitStep = 0.5;
+
+        const pixelStep = step * unitStep;
+
+        const startX = origin.x % pixelStep;
+        const startY = origin.y % pixelStep;
+
+        // High-contrast grid lines for whiteboard projection
+        ctx.save();
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        for (let x = startX; x < width; x += pixelStep) {
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, height);
+        }
+        for (let y = startY; y < height; y += pixelStep) {
+          ctx.moveTo(0, y);
+          ctx.lineTo(width, y);
+        }
+        ctx.stroke();
+        ctx.restore();
+
+        // Bold dark axes lines for whiteboard visibility
+        ctx.save();
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        // Y-axis
+        ctx.moveTo(origin.x, 0);
+        ctx.lineTo(origin.x, height);
+        // X-axis
+        ctx.moveTo(0, origin.y);
+        ctx.lineTo(width, origin.y);
+        ctx.stroke();
+        ctx.restore();
+
+        // Axis arrow heads
+        drawArrowHead(origin.x, 22, origin.x, 3, 10, '#0f172a');
+        drawArrowHead(width - 22, origin.y, width - 3, origin.y, 10, '#0f172a');
+
+        // Axis tick numbers
+        ctx.save();
+        ctx.font = '700 12px "JetBrains Mono", monospace';
+        ctx.fillStyle = '#0f172a';
+
+        // X-axis labels
+        const minWorldX = Math.floor(-origin.x / step) - 1;
+        const maxWorldX = Math.ceil((width - origin.x) / step) + 1;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        for (let wx = Math.ceil(minWorldX / unitStep) * unitStep; wx <= maxWorldX; wx += unitStep) {
+          if (Math.abs(wx) < 1e-6) continue;
+          const sx = origin.x + wx * step;
+          if (sx < 14 || sx > width - 14) continue;
+          const tickY = Math.min(Math.max(origin.y, 6), height - 24);
+          ctx.beginPath();
+          ctx.moveTo(sx, origin.y - 4);
+          ctx.lineTo(sx, origin.y + 4);
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#0f172a';
+          ctx.stroke();
+          ctx.fillText(formatNum(wx), sx, tickY + 6);
+        }
+
+        // Y-axis labels
+        const maxWorldY = Math.ceil(origin.y / step) + 1;
+        const minWorldY = Math.floor((origin.y - height) / step) - 1;
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        for (let wy = Math.ceil(minWorldY / unitStep) * unitStep; wy <= maxWorldY; wy += unitStep) {
+          if (Math.abs(wy) < 1e-6) continue;
+          const sy = origin.y - wy * step;
+          if (sy < 14 || sy > height - 14) continue;
+          const tickX = Math.min(Math.max(origin.x, 30), width - 6);
+          ctx.beginPath();
+          ctx.moveTo(origin.x - 4, sy);
+          ctx.lineTo(origin.x + 4, sy);
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#0f172a';
+          ctx.stroke();
+          ctx.fillText(formatNum(wy), tickX - 7, sy);
+        }
+
+        // Origin '0' label
+        if (origin.x > 12 && origin.x < width - 12 && origin.y > 12 && origin.y < height - 12) {
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'top';
+          ctx.fillText('0', origin.x - 7, origin.y + 6);
+        }
+
+        // Axis letters X and Y
+        ctx.font = '800 14px "Inter", sans-serif';
+        ctx.fillStyle = '#0f172a';
+        ctx.textAlign = 'left';
+        ctx.fillText('y', Math.min(Math.max(origin.x + 10, 8), width - 18), 8);
+        ctx.textAlign = 'right';
+        ctx.fillText('x', width - 10, Math.min(Math.max(origin.y + 10, 8), height - 22));
+
+        ctx.restore();
+      }
+
+      // --- Main Render Loop ---
+      function draw() {
+        const rect = canvasContainer.getBoundingClientRect();
+        const width = rect.width;
+        const height = rect.height;
+
+        ctx.clearRect(0, 0, width, height);
+
+        // 1. Draw Cartesian Grid & Axes
+        drawGrid(width, height);
+
+        const keys = ['A', 'B', 'C'];
+        const origWorld = keys.map((k) => state.vertices[k]);
+        const imgWorld = origWorld.map((v) => ({
+          x: v.x + state.vector.dx,
+          y: v.y + state.vector.dy,
+        }));
+
+        const origScreen = origWorld.map((v) => worldToScreen(v.x, v.y));
+        const imgScreen = imgWorld.map((v) => worldToScreen(v.x, v.y));
+
+        // 2. Draw Translation Rays (AA', BB', CC') if enabled
+        if (showRaysToggle.checked) {
+          const dist = Math.hypot(state.vector.dx, state.vector.dy);
+          if (dist > 0.01) {
+            ctx.save();
+            ctx.setLineDash([7, 5]);
+            ctx.strokeStyle = '#b45309';
+            ctx.lineWidth = 2.2;
+            for (let i = 0; i < 3; i++) {
+              ctx.beginPath();
+              ctx.moveTo(origScreen[i].x, origScreen[i].y);
+              ctx.lineTo(imgScreen[i].x, imgScreen[i].y);
+              ctx.stroke();
+            }
+            ctx.restore();
+
+            for (let i = 0; i < 3; i++) {
+              drawArrowHead(
+                origScreen[i].x,
+                origScreen[i].y,
+                imgScreen[i].x,
+                imgScreen[i].y,
+                10,
+                '#b45309'
+              );
+            }
+          }
+        }
+
+        // 3. Draw Original Triangle ABC (Deep Cobalt Blue for Whiteboard Contrast)
+        drawPolygon(
+          origScreen,
+          'rgba(29, 78, 216, 0.22)',
+          '#1d4ed8',
+          3.2,
+          false
+        );
+
+        // 4. Draw Translated Triangle A'B'C' (Deep Forest Green for Whiteboard Contrast)
+        drawPolygon(
+          imgScreen,
+          'rgba(4, 120, 87, 0.24)',
+          '#047857',
+          3.2,
+          false
+        );
+
+        // 5. Draw Vertices & Coordinate Labels
+        const isOverlappingInit = Math.abs(state.vector.dx) < 1e-6 && Math.abs(state.vector.dy) < 1e-6;
+
+        for (let i = 0; i < 3; i++) {
+          const key = keys[i];
+          const origCoord = showOrigCoords.checked
+            ? `(${formatNum(origWorld[i].x)}, ${formatNum(origWorld[i].y)})`
+            : '';
+          drawVertexBadge(
+            origScreen[i],
+            key,
+            origCoord,
+            '#1d4ed8',
+            state.hoveredTarget === key,
+            state.draggingTarget === key,
+            false
+          );
+
+          if (!isOverlappingInit) {
+            const imgCoord = showImgCoords.checked
+              ? `(${formatNum(imgWorld[i].x)}, ${formatNum(imgWorld[i].y)})`
+              : '';
+            drawVertexBadge(
+              imgScreen[i],
+              `${key}'`,
+              imgCoord,
+              '#047857',
+              false,
+              false,
+              true
+            );
+          }
+        }
+      }
+
+      // --- Pointer & Keyboard Interaction ---
+      function getPointerPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: e.clientX - rect.left,
+          y: e.clientY - rect.top,
+        };
+      }
+
+      function hitTestVertex(sx, sy) {
+        const hitRadius = 18;
+        for (const key of ['A', 'B', 'C']) {
+          const sp = worldToScreen(state.vertices[key].x, state.vertices[key].y);
+          if (Math.hypot(sx - sp.x, sy - sp.y) <= hitRadius) {
+            return key;
+          }
+        }
+        return null;
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        const pos = getPointerPos(e);
+        const hit = hitTestVertex(pos.x, pos.y);
+        if (hit) {
+          state.draggingTarget = hit;
+          canvas.setPointerCapture(e.pointerId);
+          canvas.style.cursor = 'grabbing';
+        } else {
+          state.draggingTarget = 'PAN';
+          state.panStart = { x: pos.x - state.panX, y: pos.y - state.panY };
+          canvas.setPointerCapture(e.pointerId);
+          canvas.style.cursor = 'grabbing';
+        }
+        draw();
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        const pos = getPointerPos(e);
+        if (state.draggingTarget === 'PAN') {
+          state.panX = pos.x - state.panStart.x;
+          state.panY = pos.y - state.panStart.y;
+          draw();
+          return;
+        }
+
+        if (state.draggingTarget && ['A', 'B', 'C'].includes(state.draggingTarget)) {
+          const worldPt = screenToWorld(pos.x, pos.y);
+          if (snapToggle.checked) {
+            worldPt.x = Math.round(worldPt.x);
+            worldPt.y = Math.round(worldPt.y);
+          } else {
+            worldPt.x = Math.round(worldPt.x * 10) / 10;
+            worldPt.y = Math.round(worldPt.y * 10) / 10;
+          }
+          state.vertices[state.draggingTarget] = worldPt;
+          presetSelect.value = 'custom';
+          syncUI();
+          draw();
+          return;
+        }
+
+        const hit = hitTestVertex(pos.x, pos.y);
+        if (hit !== state.hoveredTarget) {
+          state.hoveredTarget = hit;
+          canvas.style.cursor = hit ? 'grab' : 'move';
+          draw();
+        }
+      });
+
+      function endPointerDrag(e) {
+        if (state.draggingTarget) {
+          state.draggingTarget = null;
+          if (e && e.pointerId !== undefined) {
+            try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+          }
+          canvas.style.cursor = state.hoveredTarget ? 'grab' : 'move';
+          draw();
+        }
+      }
+
+      canvas.addEventListener('pointerup', endPointerDrag);
+      canvas.addEventListener('pointercancel', endPointerDrag);
+
+      // Mouse wheel zoom
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+        state.pixelsPerUnit = Math.max(12, Math.min(120, state.pixelsPerUnit * factor));
+        syncUI();
+        draw();
+      }, { passive: false });
+
+      // Vector update helper
+      function setVector(dx, dy) {
+        state.vector.dx = Math.max(-25, Math.min(25, dx));
+        state.vector.dy = Math.max(-25, Math.min(25, dy));
+        syncUI();
+        draw();
+      }
+
+      // Keyboard arrow keys (1 grid unit per press)
+      const keyBadges = {
+        ArrowLeft: document.getElementById('keyHintLeft'),
+        ArrowUp: document.getElementById('keyHintUp'),
+        ArrowDown: document.getElementById('keyHintDown'),
+        ArrowRight: document.getElementById('keyHintRight'),
+      };
+
+      window.addEventListener('keydown', (e) => {
+        const tag = document.activeElement ? document.activeElement.tagName : '';
+        if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+
+        if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+          e.preventDefault();
+          if (e.key === 'ArrowLeft') setVector(state.vector.dx - 1, state.vector.dy);
+          if (e.key === 'ArrowRight') setVector(state.vector.dx + 1, state.vector.dy);
+          if (e.key === 'ArrowUp') setVector(state.vector.dx, state.vector.dy + 1);
+          if (e.key === 'ArrowDown') setVector(state.vector.dx, state.vector.dy - 1);
+
+          const badge = keyBadges[e.key];
+          if (badge) {
+            badge.classList.add('bg-amber-300', 'border-amber-500');
+            setTimeout(() => badge.classList.remove('bg-amber-300', 'border-amber-500'), 140);
+          }
+        }
+      });
+
+      // Sidebar Vector Controls
+      dxSlider.addEventListener('input', () => setVector(parseFloat(dxSlider.value) || 0, state.vector.dy));
+      dxInput.addEventListener('input', () => setVector(parseFloat(dxInput.value) || 0, state.vector.dy));
+      dxDecBtn.addEventListener('click', () => setVector(state.vector.dx - 1, state.vector.dy));
+      dxIncBtn.addEventListener('click', () => setVector(state.vector.dx + 1, state.vector.dy));
+
+      dySlider.addEventListener('input', () => setVector(state.vector.dx, parseFloat(dySlider.value) || 0));
+      dyInput.addEventListener('input', () => setVector(state.vector.dx, parseFloat(dyInput.value) || 0));
+      dyDecBtn.addEventListener('click', () => setVector(state.vector.dx, state.vector.dy - 1));
+      dyIncBtn.addEventListener('click', () => setVector(state.vector.dx, state.vector.dy + 1));
+
+      zeroVectorBtn.addEventListener('click', () => setVector(0, 0));
+
+      // Vertex Numeric Inputs
+      for (const key of ['A', 'B', 'C']) {
+        vertexInputs[key].x.addEventListener('input', () => {
+          const val = parseFloat(vertexInputs[key].x.value);
+          if (!Number.isNaN(val)) {
+            state.vertices[key].x = val;
+            presetSelect.value = 'custom';
+            syncUI();
+            draw();
+          }
+        });
+        vertexInputs[key].y.addEventListener('input', () => {
+          const val = parseFloat(vertexInputs[key].y.value);
+          if (!Number.isNaN(val)) {
+            state.vertices[key].y = val;
+            presetSelect.value = 'custom';
+            syncUI();
+            draw();
+          }
+        });
+      }
+
+      // Triangle Presets
+      const presets = {
+        default: { A: { x: -4, y: -2 }, B: { x: -1, y: 3 }, C: { x: 1, y: -1 } },
+        right: { A: { x: -4, y: -2 }, B: { x: -4, y: 3 }, C: { x: 1, y: -2 } },
+        isosceles: { A: { x: -3, y: -2 }, B: { x: 0, y: 4 }, C: { x: 3, y: -2 } },
+        quadrant3: { A: { x: -6, y: -5 }, B: { x: -4, y: -1 }, C: { x: -1, y: -4 } },
+      };
+
+      presetSelect.addEventListener('change', () => {
+        const chosen = presets[presetSelect.value];
+        if (chosen) {
+          state.vertices = {
+            A: { ...chosen.A },
+            B: { ...chosen.B },
+            C: { ...chosen.C },
+          };
+          syncUI();
+          draw();
+        }
+      });
+
+      // Display Toggles & Zoom Buttons
+      showOrigCoords.addEventListener('change', draw);
+      showImgCoords.addEventListener('change', draw);
+      showRaysToggle.addEventListener('change', draw);
+
+      zoomInBtn.addEventListener('click', () => {
+        state.pixelsPerUnit = Math.min(120, state.pixelsPerUnit * 1.2);
+        syncUI();
+        draw();
+      });
+
+      zoomOutBtn.addEventListener('click', () => {
+        state.pixelsPerUnit = Math.max(12, state.pixelsPerUnit / 1.2);
+        syncUI();
+        draw();
+      });
+
+      centerViewBtn.addEventListener('click', () => {
+        state.panX = 0;
+        state.panY = 0;
+        state.pixelsPerUnit = state.basePixelsPerUnit;
+        syncUI();
+        draw();
+      });
+
+      window.addEventListener('resize', resizeCanvas);
+
+      // Initialize application
+      syncUI();
+      resizeCanvas();
+    })();
+  </script>
+</body>
+</html>

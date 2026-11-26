@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2D Lines of Symmetry Explorer</title>
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Google Font: Inter & JetBrains Mono for crisp math numbers -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Clean full-height layout optimized for classroom whiteboards */
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    canvas {
+      touch-action: none; /* Prevent browser scroll when dragging vertices on touchscreens */
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+
+  <!-- Top Header Bar -->
+  <header class="bg-white border-b border-slate-200 px-4 py-3 sm:px-6 flex flex-wrap items-center justify-between gap-3 shadow-sm z-10">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm">
+        <!-- Symmetry Axes Icon -->
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="12" y1="2" x2="12" y2="22" stroke-dasharray="3 2" />
+          <rect x="5" y="5" width="14" height="14" rx="1" />
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 leading-tight">2D Lines of Symmetry</h1>
+        <p class="text-xs text-slate-500 hidden sm:block">Drag any vertex to skew the shape • Click any dashed line or "Fold Half" to fold</p>
+      </div>
+    </div>
+
+    <!-- Shape Preset Selector & Quick Controls -->
+    <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+      <!-- Segmented Shape Selector -->
+      <div class="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200" role="group" aria-label="Shape presets">
+        <button id="shapeSquareBtn" class="px-3 py-1 rounded-lg text-xs sm:text-sm font-semibold transition">Square</button>
+        <button id="shapeRectBtn" class="px-3 py-1 rounded-lg text-xs sm:text-sm font-semibold transition">Rectangle</button>
+        <button id="shapeTriBtn" class="px-3 py-1 rounded-lg text-xs sm:text-sm font-semibold transition">Triangle</button>
+      </div>
+
+      <!-- Live Symmetry Counter Badge -->
+      <div id="symmetryCountBadge" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold border transition">
+        <span id="symmetryCountDot" class="w-2.5 h-2.5 rounded-full"></span>
+        <span id="symmetryCountText">4 Axes of Symmetry</span>
+      </div>
+
+      <!-- Fold Across Symmetry Axis Button -->
+      <button id="foldAxisBtn" class="inline-flex items-center gap-1.5 bg-amber-500 hover:bg-amber-600 disabled:bg-slate-200 disabled:text-slate-400 text-white px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition shadow-sm">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3v18" stroke-dasharray="3 2" />
+          <path d="M17 8l4 4-4 4" />
+          <path d="M7 8l-4 4 4 4" />
+        </svg>
+        <span id="foldAxisBtnText">Fold Half</span>
+      </button>
+
+      <button id="resetShapeBtn" class="inline-flex items-center gap-1.5 bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-800 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition">
+        <span>Restore Shape</span>
+      </button>
+
+      <label class="inline-flex items-center gap-2 bg-slate-100 hover:bg-slate-200/70 transition px-3 py-1.5 rounded-lg cursor-pointer select-none text-xs sm:text-sm font-medium text-slate-700">
+        <input type="checkbox" id="snapToggle" checked class="rounded text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer">
+        <span>Snap to Grid</span>
+      </label>
+    </div>
+  </header>
+
+  <!-- Main Content Workspace -->
+  <main class="flex-1 flex flex-col overflow-hidden">
+
+    <!-- Full-Width Interactive Canvas Container -->
+    <section class="relative flex-1 min-h-[380px] sm:min-h-[460px] lg:min-h-0 bg-white flex flex-col">
+      <!-- Canvas Wrapper -->
+      <div id="canvasContainer" class="relative flex-1 w-full h-full overflow-hidden">
+        <canvas id="gridCanvas"></canvas>
+
+        <!-- Floating Zoom & Center Controls (Bottom Right of Canvas) -->
+        <div class="absolute bottom-3 right-3 flex items-center gap-1 bg-white/95 backdrop-blur-sm border border-slate-200 rounded-xl p-1 shadow-sm">
+          <button id="centerViewBtn" title="Center View" class="px-2 h-8 flex items-center justify-center rounded-lg hover:bg-slate-100 text-slate-700 font-semibold text-xs transition">Center</button>
+          <div class="w-px h-4 bg-slate-200"></div>
+          <button id="zoomOutBtn" aria-label="Zoom out" class="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-slate-100 text-slate-700 font-bold text-lg transition">−</button>
+          <span id="zoomLevelText" class="text-xs font-mono text-slate-600 px-1.5 select-none">100%</span>
+          <button id="zoomInBtn" aria-label="Zoom in" class="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-slate-100 text-slate-700 font-bold text-lg transition">+</button>
+        </div>
+      </div>
+
+      <!-- Bottom Quick Display Options Bar -->
+      <div class="bg-slate-100/90 border-t border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-4">
+          <label class="inline-flex items-center gap-2 text-xs font-semibold text-blue-800 cursor-pointer select-none">
+            <input type="checkbox" id="showCoordsToggle" class="rounded text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer">
+            <span>Show vertex coordinates</span>
+          </label>
+          <label class="inline-flex items-center gap-2 text-xs font-semibold text-amber-800 cursor-pointer select-none">
+            <input type="checkbox" id="showGhostFoldToggle" checked class="rounded text-amber-600 focus:ring-amber-500 w-4 h-4 cursor-pointer">
+            <span>Highlight perpendicular fold pairs</span>
+          </label>
+        </div>
+        <div class="text-xs text-slate-600 font-medium">
+          Click any <strong class="text-amber-700">dashed symmetry line</strong> (or press <kbd class="px-1.5 py-0.5 text-[11px] font-mono font-semibold bg-white border border-slate-300 rounded shadow-xs text-slate-700">Space</kbd>) to fold one half onto the other
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    /**
+     * Interactive 2D Lines of Symmetry Explorer
+     * Computes exact geometric reflection symmetry axes for any polygon in real time
+     * and allows smooth half-folding across any active symmetry line.
+     */
+    (function () {
+      // --- DOM Elements ---
+      const canvas = document.getElementById('gridCanvas');
+      const ctx = canvas.getContext('2d');
+      const canvasContainer = document.getElementById('canvasContainer');
+
+      // Buttons & Toggles
+      const shapeSquareBtn = document.getElementById('shapeSquareBtn');
+      const shapeRectBtn = document.getElementById('shapeRectBtn');
+      const shapeTriBtn = document.getElementById('shapeTriBtn');
+      const foldAxisBtn = document.getElementById('foldAxisBtn');
+      const foldAxisBtnText = document.getElementById('foldAxisBtnText');
+      const resetShapeBtn = document.getElementById('resetShapeBtn');
+      const snapToggle = document.getElementById('snapToggle');
+      const showCoordsToggle = document.getElementById('showCoordsToggle');
+      const showGhostFoldToggle = document.getElementById('showGhostFoldToggle');
+      const centerViewBtn = document.getElementById('centerViewBtn');
+      const zoomInBtn = document.getElementById('zoomInBtn');
+      const zoomOutBtn = document.getElementById('zoomOutBtn');
+      const zoomLevelText = document.getElementById('zoomLevelText');
+
+      // Symmetry Status Badge
+      const symmetryCountBadge = document.getElementById('symmetryCountBadge');
+      const symmetryCountDot = document.getElementById('symmetryCountDot');
+      const symmetryCountText = document.getElementById('symmetryCountText');
+
+      const VERTEX_LABELS = ['A', 'B', 'C', 'D'];
+
+      // Symmetric Shape Presets
+      const PRESETS = {
+        square: [
+          { x: -3, y: 3 },
+          { x: 3, y: 3 },
+          { x: 3, y: -3 },
+          { x: -3, y: -3 },
+        ],
+        rectangle: [
+          { x: -5, y: 3 },
+          { x: 5, y: 3 },
+          { x: 5, y: -3 },
+          { x: -5, y: -3 },
+        ],
+        triangle: [
+          { x: 0, y: 4 * Math.sqrt(3) - 2 },
+          { x: 4, y: -2 },
+          { x: -4, y: -2 },
+        ],
+      };
+
+      // --- Application State ---
+      const state = {
+        activePreset: 'square',
+        vertices: PRESETS.square.map((v) => ({ ...v })),
+        symmetryAxes: [],
+        // Fold state
+        selectedAxisIdx: 0,
+        hoveredAxisIdx: null,
+        isFolded: false,
+        foldProgress: 0, // 0 = flat, 1 = completely folded over selected axis
+        foldAnimId: null,
+        // Viewport camera state
+        pixelsPerUnit: 38,
+        basePixelsPerUnit: 38,
+        panX: 0,
+        panY: 0,
+        // Interaction state
+        draggingIdx: null, // index in state.vertices, or 'PAN'
+        hoveredIdx: null,
+        panStart: { x: 0, y: 0 },
+      };
+
+      // --- Math & Geometric Symmetry Solver ---
+      function worldToScreen(wx, wy) {
+        const rect = canvasContainer.getBoundingClientRect();
+        const cx = rect.width / 2 + state.panX;
+        const cy = rect.height / 2 + state.panY;
+        return {
+          x: cx + wx * state.pixelsPerUnit,
+          y: cy - wy * state.pixelsPerUnit,
+        };
+      }
+
+      function screenToWorld(sx, sy) {
+        const rect = canvasContainer.getBoundingClientRect();
+        const cx = rect.width / 2 + state.panX;
+        const cy = rect.height / 2 + state.panY;
+        return {
+          x: (sx - cx) / state.pixelsPerUnit,
+          y: (cy - sy) / state.pixelsPerUnit,
+        };
+      }
+
+      function formatNum(n) {
+        const rounded = Math.round(n * 100) / 100;
+        return Object.is(rounded, -0) ? '0' : Number(rounded).toString();
+      }
+
+      /**
+       * Computes polygon centroid (area-weighted, falling back to vertex average if degenerate).
+       */
+      function getPolygonCentroid(pts) {
+        const n = pts.length;
+        let area2 = 0;
+        let cx = 0;
+        let cy = 0;
+        for (let i = 0; i < n; i++) {
+          const p0 = pts[i];
+          const p1 = pts[(i + 1) % n];
+          const cross = p0.x * p1.y - p1.x * p0.y;
+          area2 += cross;
+          cx += (p0.x + p1.x) * cross;
+          cy += (p0.y + p1.y) * cross;
+        }
+        if (Math.abs(area2) < 1e-6) {
+          const sum = pts.reduce((acc, p) => ({ x: acc.x + p.x, y: acc.y + p.y }), { x: 0, y: 0 });
+          return { x: sum.x / n, y: sum.y / n };
+        }
+        return {
+          x: cx / (3 * area2),
+          y: cy / (3 * area2),
+        };
+      }
+
+      /**
+       * Reflects a point P across a line passing through `linePt` with unit direction `dir`.
+       */
+      function reflectAcrossLine(pt, linePt, dir) {
+        const vx = pt.x - linePt.x;
+        const vy = pt.y - linePt.y;
+        const dot = vx * dir.x + vy * dir.y;
+        const projX = linePt.x + dot * dir.x;
+        const projY = linePt.y + dot * dir.y;
+        return {
+          x: 2 * projX - pt.x,
+          y: 2 * projY - pt.y,
+        };
+      }
+
+      /**
+       * Finds all exact lines of reflection symmetry for the current polygon.
+       */
+      function computeSymmetryAxes(pts) {
+        const n = pts.length;
+        if (n < 3) return [];
+
+        const centroid = getPolygonCentroid(pts);
+
+        // Reject degenerate/self-intersecting or zero-area polygons
+        let doubleArea = 0;
+        for (let i = 0; i < n; i++) {
+          const p0 = pts[i];
+          const p1 = pts[(i + 1) % n];
+          doubleArea += p0.x * p1.y - p1.x * p0.y;
+        }
+        if (Math.abs(doubleArea) < 0.05) return [];
+
+        // Gather candidate axis anchor points: all vertices + all edge midpoints
+        const anchors = [];
+        for (let i = 0; i < n; i++) {
+          anchors.push({ x: pts[i].x, y: pts[i].y });
+          const next = pts[(i + 1) % n];
+          anchors.push({
+            x: (pts[i].x + next.x) / 2,
+            y: (pts[i].y + next.y) / 2,
+          });
+        }
+
+        const uniqueDirs = [];
+        const validAxes = [];
+        const tol = 1e-3;
+
+        for (const anchor of anchors) {
+          let dx = anchor.x - centroid.x;
+          let dy = anchor.y - centroid.y;
+          const len = Math.hypot(dx, dy);
+          if (len < 1e-5) continue;
+          dx /= len;
+          dy /= len;
+
+          // Normalize direction to upper/right half-plane so opposite directions match
+          if (dy < -1e-6 || (Math.abs(dy) <= 1e-6 && dx < 0)) {
+            dx = -dx;
+            dy = -dy;
+          }
+
+          // Deduplicate candidate directions
+          const alreadyTested = uniqueDirs.some(
+            (u) => Math.abs(u.x * dy - u.y * dx) < 1e-4
+          );
+          if (alreadyTested) continue;
+          uniqueDirs.push({ x: dx, y: dy });
+
+          // Check if reflecting every vertex across (centroid, dir) lands on an existing vertex
+          const used = new Array(n).fill(false);
+          const pairs = [];
+          let isSymmetric = true;
+
+          for (let i = 0; i < n; i++) {
+            const refl = reflectAcrossLine(pts[i], centroid, { x: dx, y: dy });
+            let matchIdx = -1;
+            for (let j = 0; j < n; j++) {
+              if (!used[j] && Math.hypot(refl.x - pts[j].x, refl.y - pts[j].y) < tol) {
+                matchIdx = j;
+                break;
+              }
+            }
+            if (matchIdx === -1) {
+              isSymmetric = false;
+              break;
+            }
+            used[matchIdx] = true;
+            if (i < matchIdx) {
+              pairs.push([i, matchIdx]);
+            }
+          }
+
+          // Also verify edge midpoints map cleanly so non-convex/crossed quads don't false-positive
+          if (isSymmetric) {
+            const midpoints = [];
+            for (let i = 0; i < n; i++) {
+              const next = pts[(i + 1) % n];
+              midpoints.push({
+                x: (pts[i].x + next.x) / 2,
+                y: (pts[i].y + next.y) / 2,
+              });
+            }
+            for (let i = 0; i < n; i++) {
+              const reflMid = reflectAcrossLine(midpoints[i], centroid, { x: dx, y: dy });
+              const foundMid = midpoints.some(
+                (m) => Math.hypot(reflMid.x - m.x, reflMid.y - m.y) < tol
+              );
+              if (!foundMid) {
+                isSymmetric = false;
+                break;
+              }
+            }
+          }
+
+          if (isSymmetric) {
+            validAxes.push({
+              point: centroid,
+              dir: { x: dx, y: dy },
+              pairs,
+            });
+          }
+        }
+
+        // Sort axes stably by angle so selection index stays predictable
+        validAxes.sort((a, b) => Math.atan2(a.dir.y, a.dir.x) - Math.atan2(b.dir.y, b.dir.x));
+        return validAxes;
+      }
+
+      // --- UI Synchronization ---
+      function updateSymmetryStatus() {
+        state.symmetryAxes = computeSymmetryAxes(state.vertices);
+        const count = state.symmetryAxes.length;
+
+        if (count === 0) {
+          state.selectedAxisIdx = 0;
+          state.isFolded = false;
+          state.foldProgress = 0;
+        } else if (state.selectedAxisIdx >= count) {
+          state.selectedAxisIdx = 0;
+        }
+
+        // Update Fold button state
+        foldAxisBtn.disabled = count === 0;
+        foldAxisBtnText.textContent = state.isFolded ? 'Unfold Shape' : 'Fold Half';
+
+        const zoomPct = Math.round((state.pixelsPerUnit / state.basePixelsPerUnit) * 100);
+        zoomLevelText.textContent = `${zoomPct}%`;
+
+        // Update active button styling
+        const activeBtnClasses = ['bg-blue-600', 'text-white', 'shadow-xs'];
+        const inactiveBtnClasses = ['text-slate-700', 'hover:bg-white/70'];
+        [
+          { btn: shapeSquareBtn, key: 'square' },
+          { btn: shapeRectBtn, key: 'rectangle' },
+          { btn: shapeTriBtn, key: 'triangle' },
+        ].forEach(({ btn, key }) => {
+          if (state.activePreset === key) {
+            btn.classList.remove(...inactiveBtnClasses);
+            btn.classList.add(...activeBtnClasses);
+          } else {
+            btn.classList.remove(...activeBtnClasses);
+            btn.classList.add(...inactiveBtnClasses);
+          }
+        });
+
+        // Update live symmetry count badge
+        if (count > 0) {
+          symmetryCountBadge.className =
+            'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold border bg-emerald-50 text-emerald-900 border-emerald-300 transition';
+          symmetryCountDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-600';
+          symmetryCountText.textContent = `${count} ${count === 1 ? 'Axis' : 'Axes'} of Symmetry`;
+        } else {
+          symmetryCountBadge.className =
+            'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold border bg-rose-50 text-rose-900 border-rose-300 transition';
+          symmetryCountDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-600';
+          symmetryCountText.textContent = '0 Axes (Asymmetric)';
+        }
+      }
+
+      // --- Canvas Drawing Utilities ---
+      function resizeCanvas() {
+        const rect = canvasContainer.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = rect.width * dpr;
+        canvas.height = rect.height * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        draw();
+      }
+
+      function drawArrowHead(fromX, fromY, toX, toY, size, color) {
+        const angle = Math.atan2(toY - fromY, toX - fromX);
+        ctx.save();
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(toX, toY);
+        ctx.lineTo(
+          toX - size * Math.cos(angle - Math.PI / 6),
+          toY - size * Math.sin(angle - Math.PI / 6)
+        );
+        ctx.lineTo(
+          toX - size * Math.cos(angle + Math.PI / 6),
+          toY - size * Math.sin(angle + Math.PI / 6)
+        );
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawGrid(width, height) {
+        const origin = worldToScreen(0, 0);
+        const step = state.pixelsPerUnit;
+
+        let unitStep = 1;
+        if (step < 18) unitStep = 5;
+        else if (step < 28) unitStep = 2;
+        else if (step > 85) unitStep = 0.5;
+
+        const pixelStep = step * unitStep;
+        const startX = origin.x % pixelStep;
+        const startY = origin.y % pixelStep;
+
+        // Crisp high-contrast grid lines for whiteboard projection
+        ctx.save();
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        for (let x = startX; x < width; x += pixelStep) {
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, height);
+        }
+        for (let y = startY; y < height; y += pixelStep) {
+          ctx.moveTo(0, y);
+          ctx.lineTo(width, y);
+        }
+        ctx.stroke();
+        ctx.restore();
+
+        // Subtle axes lines so the shape & symmetry lines remain the primary focus
+        ctx.save();
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(origin.x, 0);
+        ctx.lineTo(origin.x, height);
+        ctx.moveTo(0, origin.y);
+        ctx.lineTo(width, origin.y);
+        ctx.stroke();
+        ctx.restore();
+
+        drawArrowHead(origin.x, 22, origin.x, 3, 9, '#64748b');
+        drawArrowHead(width - 22, origin.y, width - 3, origin.y, 9, '#64748b');
+
+        ctx.save();
+        ctx.font = '600 11px "JetBrains Mono", monospace';
+        ctx.fillStyle = '#475569';
+
+        const minWorldX = Math.floor(-origin.x / step) - 1;
+        const maxWorldX = Math.ceil((width - origin.x) / step) + 1;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        for (let wx = Math.ceil(minWorldX / unitStep) * unitStep; wx <= maxWorldX; wx += unitStep) {
+          if (Math.abs(wx) < 1e-6) continue;
+          const sx = origin.x + wx * step;
+          if (sx < 14 || sx > width - 14) continue;
+          const tickY = Math.min(Math.max(origin.y, 6), height - 24);
+          ctx.fillText(formatNum(wx), sx, tickY + 5);
+        }
+
+        const maxWorldY = Math.ceil(origin.y / step) + 1;
+        const minWorldY = Math.floor((origin.y - height) / step) - 1;
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        for (let wy = Math.ceil(minWorldY / unitStep) * unitStep; wy <= maxWorldY; wy += unitStep) {
+          if (Math.abs(wy) < 1e-6) continue;
+          const sy = origin.y - wy * step;
+          if (sy < 14 || sy > height - 14) continue;
+          const tickX = Math.min(Math.max(origin.x, 30), width - 6);
+          ctx.fillText(formatNum(wy), tickX - 6, sy);
+        }
+
+        ctx.restore();
+      }
+
+      /**
+       * Clips a simple polygon against a half-plane defined by `linePt` and unit normal `normal`
+       * keeping points where (p - linePt) · normal >= 0 (Sutherland-Hodgman algorithm).
+       */
+      function clipPolygonHalfPlane(pts, linePt, normal) {
+        const result = [];
+        const n = pts.length;
+        for (let i = 0; i < n; i++) {
+          const curr = pts[i];
+          const next = pts[(i + 1) % n];
+          const dCurr = (curr.x - linePt.x) * normal.x + (curr.y - linePt.y) * normal.y;
+          const dNext = (next.x - linePt.x) * normal.x + (next.y - linePt.y) * normal.y;
+
+          if (dCurr >= -1e-7) {
+            result.push(curr);
+          }
+          if ((dCurr > 1e-7 && dNext < -1e-7) || (dCurr < -1e-7 && dNext > 1e-7)) {
+            const t = dCurr / (dCurr - dNext);
+            result.push({
+              x: curr.x + t * (next.x - curr.x),
+              y: curr.y + t * (next.y - curr.y),
+            });
+          }
+        }
+        return result;
+      }
+
+      /**
+       * Folds a world point toward its mirror image across `axis` using a 3D hinge projection
+       * parameterized by `progress` in [0, 1] (0 = flat, 0.5 = 90° upright, 1 = 180° flat onto other half).
+       */
+      function foldPoint3D(pt, axis, progress) {
+        const theta = progress * Math.PI;
+        const cosT = Math.cos(theta);
+        const sinT = Math.sin(theta);
+
+        // Unit normal perpendicular to the fold axis
+        const nx = -axis.dir.y;
+        const ny = axis.dir.x;
+
+        const vx = pt.x - axis.point.x;
+        const vy = pt.y - axis.point.y;
+
+        // Parallel component along hinge stays fixed; perpendicular component rotates by cos(theta)
+        const parallel = vx * axis.dir.x + vy * axis.dir.y;
+        const perp = vx * nx + vy * ny;
+
+        // Slight perspective foreshortening lift along hinge as flap rises to 90°
+        const lift = sinT * Math.abs(perp) * 0.14;
+
+        return {
+          x: axis.point.x + (parallel + lift) * axis.dir.x + perp * cosT * nx,
+          y: axis.point.y + (parallel + lift) * axis.dir.y + perp * cosT * ny,
+        };
+      }
+
+      function drawSymmetryAxis(axis, idx, width, height) {
+        const screenPt = worldToScreen(axis.point.x, axis.point.y);
+        // Convert world direction (dx, dy) to screen direction (dx, -dy)
+        const sdx = axis.dir.x;
+        const sdy = -axis.dir.y;
+        const span = Math.hypot(width, height) * 1.2;
+
+        const x1 = screenPt.x - sdx * span;
+        const y1 = screenPt.y - sdy * span;
+        const x2 = screenPt.x + sdx * span;
+        const y2 = screenPt.y + sdy * span;
+
+        const isSelected = idx === state.selectedAxisIdx;
+        const isHovered = idx === state.hoveredAxisIdx;
+
+        // Draw glowing highlight underlay + bold dashed amber symmetry line
+        ctx.save();
+        ctx.strokeStyle = isSelected
+          ? 'rgba(217, 119, 6, 0.30)'
+          : isHovered
+          ? 'rgba(217, 119, 6, 0.24)'
+          : 'rgba(217, 119, 6, 0.12)';
+        ctx.lineWidth = isSelected || isHovered ? 12 : 8;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+
+        ctx.setLineDash([12, 7]);
+        ctx.strokeStyle = isSelected ? '#b45309' : '#d97706';
+        ctx.lineWidth = isSelected ? 3.8 : 2.8;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+        ctx.restore();
+
+        // Optionally draw subtle dotted chords connecting mirrored vertex pairs
+        if (showGhostFoldToggle.checked && axis.pairs.length > 0 && state.foldProgress < 0.05) {
+          ctx.save();
+          ctx.setLineDash([3, 4]);
+          ctx.strokeStyle = 'rgba(180, 83, 9, 0.45)';
+          ctx.lineWidth = 1.6;
+          for (const [i, j] of axis.pairs) {
+            const pA = worldToScreen(state.vertices[i].x, state.vertices[i].y);
+            const pB = worldToScreen(state.vertices[j].x, state.vertices[j].y);
+            ctx.beginPath();
+            ctx.moveTo(pA.x, pA.y);
+            ctx.lineTo(pB.x, pB.y);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+      }
+
+      function drawVertexBadge(screenPt, label, coordText, color, isHovered, isDragging) {
+        ctx.save();
+
+        if (isHovered || isDragging) {
+          ctx.beginPath();
+          ctx.arc(screenPt.x, screenPt.y, 14, 0, Math.PI * 2);
+          ctx.fillStyle = color + '33';
+          ctx.fill();
+        }
+
+        ctx.beginPath();
+        ctx.arc(screenPt.x, screenPt.y, 7.5, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.lineWidth = 2.2;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+
+        const fullText = coordText ? `${label} ${coordText}` : label;
+        ctx.font = '700 13px "JetBrains Mono", monospace';
+        const textWidth = ctx.measureText(fullText).width;
+        const padX = 8;
+        const boxW = textWidth + padX * 2;
+        const boxH = 24;
+        const boxX = screenPt.x + 11;
+        const boxY = screenPt.y - 28;
+
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.roundRect(boxX, boxY, boxW, boxH, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = color;
+        ctx.textBaseline = 'middle';
+        ctx.fillText(fullText, boxX + padX, boxY + boxH / 2 + 0.5);
+
+        ctx.restore();
+      }
+
+      // --- Main Render Loop ---
+      function draw() {
+        const rect = canvasContainer.getBoundingClientRect();
+        const width = rect.width;
+        const height = rect.height;
+
+        ctx.clearRect(0, 0, width, height);
+
+        // 1. Cartesian Grid
+        drawGrid(width, height);
+
+        const screenPts = state.vertices.map((v) => worldToScreen(v.x, v.y));
+        const hasSymmetry = state.symmetryAxes.length > 0;
+        const activeAxis = hasSymmetry ? state.symmetryAxes[state.selectedAxisIdx] : null;
+
+        // 2. Shape Polygon (render stationary half + animated folded flap when folding)
+        if (hasSymmetry && activeAxis && state.foldProgress > 0.001) {
+          const normal = { x: -activeAxis.dir.y, y: activeAxis.dir.x };
+          const negNormal = { x: -normal.x, y: -normal.y };
+
+          // Stationary half (normal >= 0) & Folding half (normal <= 0)
+          const fixedHalfWorld = clipPolygonHalfPlane(state.vertices, activeAxis.point, normal);
+          const movingHalfWorld = clipPolygonHalfPlane(state.vertices, activeAxis.point, negNormal);
+
+          // Ghost outline of original full shape so students see the unfolded boundary
+          ctx.save();
+          ctx.setLineDash([5, 5]);
+          ctx.beginPath();
+          ctx.moveTo(screenPts[0].x, screenPts[0].y);
+          for (let i = 1; i < screenPts.length; i++) {
+            ctx.lineTo(screenPts[i].x, screenPts[i].y);
+          }
+          ctx.closePath();
+          ctx.strokeStyle = 'rgba(29, 78, 216, 0.35)';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.restore();
+
+          // Draw stationary half (Cobalt Blue)
+          if (fixedHalfWorld.length >= 3) {
+            const fixedScreen = fixedHalfWorld.map((p) => worldToScreen(p.x, p.y));
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(fixedScreen[0].x, fixedScreen[0].y);
+            for (let i = 1; i < fixedScreen.length; i++) {
+              ctx.lineTo(fixedScreen[i].x, fixedScreen[i].y);
+            }
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(29, 78, 216, 0.22)';
+            ctx.fill();
+            ctx.lineWidth = 3.4;
+            ctx.strokeStyle = '#1d4ed8';
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // Draw animated folded flap (Emerald Green overlay so overlap is crystal clear)
+          if (movingHalfWorld.length >= 3) {
+            const foldedScreen = movingHalfWorld
+              .map((p) => foldPoint3D(p, activeAxis, state.foldProgress))
+              .map((p) => worldToScreen(p.x, p.y));
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(foldedScreen[0].x, foldedScreen[0].y);
+            for (let i = 1; i < foldedScreen.length; i++) {
+              ctx.lineTo(foldedScreen[i].x, foldedScreen[i].y);
+            }
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(4, 120, 87, 0.30)';
+            ctx.fill();
+            ctx.lineWidth = 3.4;
+            ctx.strokeStyle = '#047857';
+            ctx.stroke();
+            ctx.restore();
+          }
+        } else {
+          // Standard flat shape polygon
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(screenPts[0].x, screenPts[0].y);
+          for (let i = 1; i < screenPts.length; i++) {
+            ctx.lineTo(screenPts[i].x, screenPts[i].y);
+          }
+          ctx.closePath();
+          ctx.fillStyle = hasSymmetry ? 'rgba(29, 78, 216, 0.18)' : 'rgba(100, 116, 139, 0.16)';
+          ctx.fill();
+          ctx.lineWidth = 3.4;
+          ctx.strokeStyle = hasSymmetry ? '#1d4ed8' : '#334155';
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 3. Draw All Valid Lines of Symmetry
+        for (let i = 0; i < state.symmetryAxes.length; i++) {
+          drawSymmetryAxis(state.symmetryAxes[i], i, width, height);
+        }
+
+        // 4. Draw Centroid Dot if symmetric
+        if (hasSymmetry) {
+          const cScreen = worldToScreen(
+            state.symmetryAxes[0].point.x,
+            state.symmetryAxes[0].point.y
+          );
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(cScreen.x, cScreen.y, 4.5, 0, Math.PI * 2);
+          ctx.fillStyle = '#d97706';
+          ctx.fill();
+          ctx.lineWidth = 1.8;
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 5. Draw Draggable Vertices
+        const vertexColor = hasSymmetry ? '#1d4ed8' : '#334155';
+        for (let i = 0; i < state.vertices.length; i++) {
+          const v = state.vertices[i];
+          const coordText = showCoordsToggle.checked
+            ? `(${formatNum(v.x)}, ${formatNum(v.y)})`
+            : '';
+          drawVertexBadge(
+            screenPts[i],
+            VERTEX_LABELS[i],
+            coordText,
+            vertexColor,
+            state.hoveredIdx === i,
+            state.draggingIdx === i
+          );
+        }
+      }
+
+      // --- Pointer & Keyboard Interaction ---
+      function getPointerPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: e.clientX - rect.left,
+          y: e.clientY - rect.top,
+        };
+      }
+
+      function hitTestVertex(sx, sy) {
+        const hitRadius = 18;
+        for (let i = 0; i < state.vertices.length; i++) {
+          const sp = worldToScreen(state.vertices[i].x, state.vertices[i].y);
+          if (Math.hypot(sx - sp.x, sy - sp.y) <= hitRadius) {
+            return i;
+          }
+        }
+        return null;
+      }
+
+      function hitTestAxis(sx, sy) {
+        const hitThreshold = 14;
+        let bestIdx = null;
+        let bestDist = hitThreshold;
+        for (let i = 0; i < state.symmetryAxes.length; i++) {
+          const axis = state.symmetryAxes[i];
+          const p0 = worldToScreen(axis.point.x, axis.point.y);
+          const sdx = axis.dir.x;
+          const sdy = -axis.dir.y;
+          // Perpendicular distance from (sx, sy) to line through p0 with unit direction (sdx, sdy)
+          const dist = Math.abs((sx - p0.x) * sdy - (sy - p0.y) * sdx);
+          if (dist < bestDist) {
+            bestDist = dist;
+            bestIdx = i;
+          }
+        }
+        return bestIdx;
+      }
+
+      function animateFold(targetFolded) {
+        if (state.symmetryAxes.length === 0) return;
+        if (state.foldAnimId) {
+          cancelAnimationFrame(state.foldAnimId);
+          state.foldAnimId = null;
+        }
+        state.isFolded = targetFolded;
+        updateSymmetryStatus();
+
+        const start = state.foldProgress;
+        const end = targetFolded ? 1 : 0;
+        const duration = 420;
+        const startTime = performance.now();
+
+        function step(now) {
+          const elapsed = now - startTime;
+          const t = Math.min(1, elapsed / duration);
+          // Smooth ease-in-out cubic
+          const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+          state.foldProgress = start + (end - start) * eased;
+          draw();
+          if (t < 1) {
+            state.foldAnimId = requestAnimationFrame(step);
+          } else {
+            state.foldAnimId = null;
+          }
+        }
+
+        state.foldAnimId = requestAnimationFrame(step);
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        const pos = getPointerPos(e);
+        const hitV = hitTestVertex(pos.x, pos.y);
+        if (hitV !== null) {
+          // Unfold immediately if user starts skewing a vertex
+          if (state.isFolded || state.foldProgress > 0) {
+            if (state.foldAnimId) cancelAnimationFrame(state.foldAnimId);
+            state.isFolded = false;
+            state.foldProgress = 0;
+            updateSymmetryStatus();
+          }
+          state.draggingIdx = hitV;
+          canvas.setPointerCapture(e.pointerId);
+          canvas.style.cursor = 'grabbing';
+          draw();
+          return;
+        }
+
+        const hitA = hitTestAxis(pos.x, pos.y);
+        if (hitA !== null) {
+          if (state.selectedAxisIdx !== hitA) {
+            state.selectedAxisIdx = hitA;
+            state.foldProgress = 0;
+            animateFold(true);
+          } else {
+            animateFold(!state.isFolded);
+          }
+          return;
+        }
+
+        state.draggingIdx = 'PAN';
+        state.panStart = { x: pos.x - state.panX, y: pos.y - state.panY };
+        canvas.setPointerCapture(e.pointerId);
+        canvas.style.cursor = 'grabbing';
+        draw();
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        const pos = getPointerPos(e);
+        if (state.draggingIdx === 'PAN') {
+          state.panX = pos.x - state.panStart.x;
+          state.panY = pos.y - state.panStart.y;
+          draw();
+          return;
+        }
+
+        if (typeof state.draggingIdx === 'number') {
+          const worldPt = screenToWorld(pos.x, pos.y);
+          if (snapToggle.checked) {
+            worldPt.x = Math.round(worldPt.x);
+            worldPt.y = Math.round(worldPt.y);
+          } else {
+            worldPt.x = Math.round(worldPt.x * 10) / 10;
+            worldPt.y = Math.round(worldPt.y * 10) / 10;
+          }
+          state.vertices[state.draggingIdx].x = worldPt.x;
+          state.vertices[state.draggingIdx].y = worldPt.y;
+          updateSymmetryStatus();
+          draw();
+          return;
+        }
+
+        const hitV = hitTestVertex(pos.x, pos.y);
+        const hitA = hitV === null ? hitTestAxis(pos.x, pos.y) : null;
+        if (hitV !== state.hoveredIdx || hitA !== state.hoveredAxisIdx) {
+          state.hoveredIdx = hitV;
+          state.hoveredAxisIdx = hitA;
+          canvas.style.cursor = hitV !== null ? 'grab' : hitA !== null ? 'pointer' : 'move';
+          draw();
+        }
+      });
+
+      function endPointerDrag(e) {
+        if (state.draggingIdx !== null) {
+          state.draggingIdx = null;
+          if (e && e.pointerId !== undefined) {
+            try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+          }
+          canvas.style.cursor =
+            state.hoveredIdx !== null ? 'grab' : state.hoveredAxisIdx !== null ? 'pointer' : 'move';
+          draw();
+        }
+      }
+
+      canvas.addEventListener('pointerup', endPointerDrag);
+      canvas.addEventListener('pointercancel', endPointerDrag);
+
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+        state.pixelsPerUnit = Math.max(14, Math.min(120, state.pixelsPerUnit * factor));
+        updateSymmetryStatus();
+        draw();
+      }, { passive: false });
+
+      function loadPreset(presetKey) {
+        if (state.foldAnimId) cancelAnimationFrame(state.foldAnimId);
+        state.isFolded = false;
+        state.foldProgress = 0;
+        state.selectedAxisIdx = 0;
+        state.activePreset = presetKey;
+        state.vertices = PRESETS[presetKey].map((v) => ({ ...v }));
+        updateSymmetryStatus();
+        draw();
+      }
+
+      shapeSquareBtn.addEventListener('click', () => loadPreset('square'));
+      shapeRectBtn.addEventListener('click', () => loadPreset('rectangle'));
+      shapeTriBtn.addEventListener('click', () => loadPreset('triangle'));
+      foldAxisBtn.addEventListener('click', () => animateFold(!state.isFolded));
+      resetShapeBtn.addEventListener('click', () => loadPreset(state.activePreset));
+
+      window.addEventListener('keydown', (e) => {
+        const tag = document.activeElement ? document.activeElement.tagName : '';
+        if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+        if (e.code === 'Space' && state.symmetryAxes.length > 0) {
+          e.preventDefault();
+          animateFold(!state.isFolded);
+        }
+      });
+
+      showCoordsToggle.addEventListener('change', draw);
+      showGhostFoldToggle.addEventListener('change', draw);
+
+      zoomInBtn.addEventListener('click', () => {
+        state.pixelsPerUnit = Math.min(120, state.pixelsPerUnit * 1.2);
+        updateSymmetryStatus();
+        draw();
+      });
+
+      zoomOutBtn.addEventListener('click', () => {
+        state.pixelsPerUnit = Math.max(14, state.pixelsPerUnit / 1.2);
+        updateSymmetryStatus();
+        draw();
+      });
+
+      centerViewBtn.addEventListener('click', () => {
+        state.panX = 0;
+        state.panY = 0;
+        state.pixelsPerUnit = state.basePixelsPerUnit;
+        updateSymmetryStatus();
+        draw();
+      });
+
+      window.addEventListener('resize', resizeCanvas);
+
+      // Initialize application
+      updateSymmetryStatus();
+      resizeCanvas();
+    })();
+  </script>
+</body>
+</html>

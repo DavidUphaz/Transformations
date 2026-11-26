@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2D Triangle Rotation Explorer</title>
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Google Font: Inter & JetBrains Mono for crisp math numbers -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Custom styling for range sliders and smooth layout */
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    canvas {
+      touch-action: none; /* Prevent browser scroll when dragging vertices on touchscreens */
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: #e2e8f0;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -5px;
+      background-color: #2563eb;
+      height: 16px;
+      width: 16px;
+      border-radius: 50%;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+      transition: transform 0.1s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+    input[type="range"].amber-slider::-webkit-slider-thumb {
+      background-color: #d97706;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+
+  <!-- Top Header Bar -->
+  <header class="bg-white border-b border-slate-200 px-4 py-3 sm:px-6 flex flex-wrap items-center justify-between gap-3 shadow-sm z-10">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm">
+        <!-- Triangle Rotation Icon -->
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
+          <path d="M21 3v5h-5" />
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 leading-tight">2D Triangle Rotation</h1>
+        <p class="text-xs text-slate-500 hidden sm:block">Drag vertices A, B, C or Center P • Use keyboard Arrow keys (← →) to rotate</p>
+      </div>
+    </div>
+
+    <!-- Quick View & Snap Toggles -->
+    <div class="flex items-center gap-2 sm:gap-3">
+      <label class="inline-flex items-center gap-2 bg-slate-100 hover:bg-slate-200/70 transition px-3 py-1.5 rounded-lg cursor-pointer select-none text-xs sm:text-sm font-medium text-slate-700">
+        <input type="checkbox" id="snapToggle" checked class="rounded text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer">
+        <span>Snap to Grid</span>
+      </label>
+
+      <button id="centerViewBtn" title="Reset Zoom & Pan" class="inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition shadow-sm">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/><path d="M3 12h3m12 0h3M12 3v3m0 12v3"/>
+        </svg>
+        <span>Reset View</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content Workspace -->
+  <main class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+
+    <!-- Left / Top Interactive Canvas Container -->
+    <section class="relative flex-1 min-h-[380px] sm:min-h-[460px] lg:min-h-0 bg-white flex flex-col">
+      <!-- Canvas Wrapper -->
+      <div id="canvasContainer" class="relative flex-1 w-full h-full overflow-hidden">
+        <canvas id="gridCanvas"></canvas>
+
+        <!-- Floating Zoom Controls (Bottom Right of Canvas) -->
+        <div class="absolute bottom-3 right-3 flex items-center gap-1 bg-white/95 backdrop-blur-sm border border-slate-200 rounded-xl p-1 shadow-sm">
+          <button id="zoomOutBtn" aria-label="Zoom out" class="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-slate-100 text-slate-700 font-bold text-lg transition">−</button>
+          <span id="zoomLevelText" class="text-xs font-mono text-slate-600 px-1.5 select-none">100%</span>
+          <button id="zoomInBtn" aria-label="Zoom in" class="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-slate-100 text-slate-700 font-bold text-lg transition">+</button>
+        </div>
+      </div>
+
+      <!-- Bottom Quick Display Options Bar -->
+      <div class="bg-slate-100/90 border-t border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-4">
+          <label class="inline-flex items-center gap-2 text-xs font-semibold text-blue-800 cursor-pointer select-none">
+            <input type="checkbox" id="showOrigCoords" checked class="rounded text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer">
+            <span>Original coords (A, B, C)</span>
+          </label>
+          <label class="inline-flex items-center gap-2 text-xs font-semibold text-emerald-800 cursor-pointer select-none">
+            <input type="checkbox" id="showImgCoords" checked class="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 cursor-pointer">
+            <span>Rotated coords (A', B', C')</span>
+          </label>
+        </div>
+        <div class="flex items-center gap-1.5 text-xs text-slate-600 font-medium">
+          <span>Use</span>
+          <kbd class="px-1.5 py-0.5 text-[11px] font-mono font-semibold bg-white border border-slate-300 rounded shadow-xs text-slate-700">←</kbd>
+          <kbd class="px-1.5 py-0.5 text-[11px] font-mono font-semibold bg-white border border-slate-300 rounded shadow-xs text-slate-700">→</kbd>
+          <span>(CCW / CW 15°) or</span>
+          <kbd class="px-1.5 py-0.5 text-[11px] font-mono font-semibold bg-white border border-slate-300 rounded shadow-xs text-slate-700">↑</kbd>
+          <kbd class="px-1.5 py-0.5 text-[11px] font-mono font-semibold bg-white border border-slate-300 rounded shadow-xs text-slate-700">↓</kbd>
+          <span>(90° steps)</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    /**
+     * Interactive 2D Triangle Rotation Explorer
+     * Self-contained HTML5 Canvas Geometry Application
+     */
+    (function () {
+      // --- DOM Elements ---
+      const canvas = document.getElementById('gridCanvas');
+      const ctx = canvas.getContext('2d');
+      const canvasContainer = document.getElementById('canvasContainer');
+
+      // Toggles & Buttons
+      const snapToggle = document.getElementById('snapToggle');
+      const showOrigCoords = document.getElementById('showOrigCoords');
+      const showImgCoords = document.getElementById('showImgCoords');
+      const centerViewBtn = document.getElementById('centerViewBtn');
+      const zoomInBtn = document.getElementById('zoomInBtn');
+      const zoomOutBtn = document.getElementById('zoomOutBtn');
+      const zoomLevelText = document.getElementById('zoomLevelText');
+
+      // --- Application State ---
+      const state = {
+        vertices: {
+          A: { x: 1, y: 0 },
+          B: { x: 5, y: 0 },
+          C: { x: 2, y: 4 },
+        },
+        center: { x: 0, y: 0 },
+        angleDeg: 0,
+        // Viewport camera state
+        pixelsPerUnit: 36,
+        basePixelsPerUnit: 36,
+        panX: 0,
+        panY: 0,
+        // Interaction state
+        draggingTarget: null, // 'A', 'B', 'C', or 'PAN'
+        hoveredTarget: null,
+        panStart: { x: 0, y: 0 },
+      };
+
+      // --- Math & Coordinate Conversion Helpers ---
+      function worldToScreen(wx, wy) {
+        const rect = canvasContainer.getBoundingClientRect();
+        const cx = rect.width / 2 + state.panX;
+        const cy = rect.height / 2 + state.panY;
+        return {
+          x: cx + wx * state.pixelsPerUnit,
+          y: cy - wy * state.pixelsPerUnit,
+        };
+      }
+
+      function screenToWorld(sx, sy) {
+        const rect = canvasContainer.getBoundingClientRect();
+        const cx = rect.width / 2 + state.panX;
+        const cy = rect.height / 2 + state.panY;
+        return {
+          x: (sx - cx) / state.pixelsPerUnit,
+          y: (cy - sy) / state.pixelsPerUnit,
+        };
+      }
+
+      function rotatePoint(pt, center, angleDeg) {
+        const rad = (angleDeg * Math.PI) / 180;
+        const cos = Math.cos(rad);
+        const sin = Math.sin(rad);
+        const dx = pt.x - center.x;
+        const dy = pt.y - center.y;
+        return {
+          x: center.x + dx * cos - dy * sin,
+          y: center.y + dx * sin + dy * cos,
+        };
+      }
+
+      function formatNum(n) {
+        const rounded = Math.round(n * 100) / 100;
+        return Object.is(rounded, -0) ? '0' : Number(rounded).toString();
+      }
+
+      // --- UI Synchronization ---
+      function syncUI() {
+        const zoomPct = Math.round((state.pixelsPerUnit / state.basePixelsPerUnit) * 100);
+        zoomLevelText.textContent = `${zoomPct}%`;
+      }
+
+      // --- Canvas Drawing Utilities ---
+      function resizeCanvas() {
+        const rect = canvasContainer.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = rect.width * dpr;
+        canvas.height = rect.height * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        draw();
+      }
+
+      function drawArrowHead(fromX, fromY, toX, toY, size, color) {
+        const angle = Math.atan2(toY - fromY, toX - fromX);
+        ctx.save();
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(toX, toY);
+        ctx.lineTo(
+          toX - size * Math.cos(angle - Math.PI / 6),
+          toY - size * Math.sin(angle - Math.PI / 6)
+        );
+        ctx.lineTo(
+          toX - size * Math.cos(angle + Math.PI / 6),
+          toY - size * Math.sin(angle + Math.PI / 6)
+        );
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawPolygon(points, fillStyle, strokeStyle, lineWidth) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(points[0].x, points[0].y);
+        ctx.lineTo(points[1].x, points[1].y);
+        ctx.lineTo(points[2].x, points[2].y);
+        ctx.closePath();
+        ctx.fillStyle = fillStyle;
+        ctx.fill();
+        ctx.lineWidth = lineWidth;
+        ctx.strokeStyle = strokeStyle;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawVertexBadge(screenPt, label, coordText, color, isHovered, isDragging, isImage = false) {
+        ctx.save();
+
+        if (isHovered || isDragging) {
+          ctx.beginPath();
+          ctx.arc(screenPt.x, screenPt.y, 13, 0, Math.PI * 2);
+          ctx.fillStyle = color + '33';
+          ctx.fill();
+        }
+
+        ctx.beginPath();
+        ctx.arc(screenPt.x, screenPt.y, isImage ? 5 : 7, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+
+        const fullText = coordText ? `${label} ${coordText}` : label;
+        ctx.font = '700 13px "JetBrains Mono", monospace';
+        const textWidth = ctx.measureText(fullText).width;
+        const padX = 8;
+        const boxW = textWidth + padX * 2;
+        const boxH = 24;
+        const boxX = screenPt.x + 11;
+        const boxY = isImage ? screenPt.y + 6 : screenPt.y - 28;
+
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.roundRect(boxX, boxY, boxW, boxH, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = color;
+        ctx.textBaseline = 'middle';
+        ctx.fillText(fullText, boxX + padX, boxY + boxH / 2 + 0.5);
+
+        ctx.restore();
+      }
+
+      function drawGrid(width, height) {
+        const origin = worldToScreen(0, 0);
+        const step = state.pixelsPerUnit;
+
+        let unitStep = 1;
+        if (step < 18) unitStep = 5;
+        else if (step < 28) unitStep = 2;
+        else if (step > 85) unitStep = 0.5;
+
+        const pixelStep = step * unitStep;
+        const startX = origin.x % pixelStep;
+        const startY = origin.y % pixelStep;
+
+        // High-contrast grid lines for whiteboard projection
+        ctx.save();
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        for (let x = startX; x < width; x += pixelStep) {
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, height);
+        }
+        for (let y = startY; y < height; y += pixelStep) {
+          ctx.moveTo(0, y);
+          ctx.lineTo(width, y);
+        }
+        ctx.stroke();
+        ctx.restore();
+
+        // Bold dark axes lines
+        ctx.save();
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(origin.x, 0);
+        ctx.lineTo(origin.x, height);
+        ctx.moveTo(0, origin.y);
+        ctx.lineTo(width, origin.y);
+        ctx.stroke();
+        ctx.restore();
+
+        drawArrowHead(origin.x, 22, origin.x, 3, 10, '#0f172a');
+        drawArrowHead(width - 22, origin.y, width - 3, origin.y, 10, '#0f172a');
+
+        ctx.save();
+        ctx.font = '700 12px "JetBrains Mono", monospace';
+        ctx.fillStyle = '#0f172a';
+
+        const minWorldX = Math.floor(-origin.x / step) - 1;
+        const maxWorldX = Math.ceil((width - origin.x) / step) + 1;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        for (let wx = Math.ceil(minWorldX / unitStep) * unitStep; wx <= maxWorldX; wx += unitStep) {
+          if (Math.abs(wx) < 1e-6) continue;
+          const sx = origin.x + wx * step;
+          if (sx < 14 || sx > width - 14) continue;
+          const tickY = Math.min(Math.max(origin.y, 6), height - 24);
+          ctx.beginPath();
+          ctx.moveTo(sx, origin.y - 4);
+          ctx.lineTo(sx, origin.y + 4);
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#0f172a';
+          ctx.stroke();
+          ctx.fillText(formatNum(wx), sx, tickY + 6);
+        }
+
+        const maxWorldY = Math.ceil(origin.y / step) + 1;
+        const minWorldY = Math.floor((origin.y - height) / step) - 1;
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        for (let wy = Math.ceil(minWorldY / unitStep) * unitStep; wy <= maxWorldY; wy += unitStep) {
+          if (Math.abs(wy) < 1e-6) continue;
+          const sy = origin.y - wy * step;
+          if (sy < 14 || sy > height - 14) continue;
+          const tickX = Math.min(Math.max(origin.x, 30), width - 6);
+          ctx.beginPath();
+          ctx.moveTo(origin.x - 4, sy);
+          ctx.lineTo(origin.x + 4, sy);
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#0f172a';
+          ctx.stroke();
+          ctx.fillText(formatNum(wy), tickX - 7, sy);
+        }
+
+        if (origin.x > 12 && origin.x < width - 12 && origin.y > 12 && origin.y < height - 12) {
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'top';
+          ctx.fillText('0', origin.x - 7, origin.y + 6);
+        }
+
+        ctx.font = '800 14px "Inter", sans-serif';
+        ctx.fillStyle = '#0f172a';
+        ctx.textAlign = 'left';
+        ctx.fillText('y', Math.min(Math.max(origin.x + 10, 8), width - 18), 8);
+        ctx.textAlign = 'right';
+        ctx.fillText('x', width - 10, Math.min(Math.max(origin.y + 10, 8), height - 22));
+
+        ctx.restore();
+      }
+
+      // --- Main Render Loop ---
+      function draw() {
+        const rect = canvasContainer.getBoundingClientRect();
+        const width = rect.width;
+        const height = rect.height;
+
+        ctx.clearRect(0, 0, width, height);
+
+        // 1. Cartesian Grid & Axes
+        drawGrid(width, height);
+
+        const keys = ['A', 'B', 'C'];
+        const origWorld = keys.map((k) => state.vertices[k]);
+        const imgWorld = origWorld.map((v) => rotatePoint(v, state.center, state.angleDeg));
+
+        const origScreen = origWorld.map((v) => worldToScreen(v.x, v.y));
+        const imgScreen = imgWorld.map((v) => worldToScreen(v.x, v.y));
+
+        // 2. Draw Original Triangle ABC (Deep Cobalt Blue)
+        drawPolygon(origScreen, 'rgba(29, 78, 216, 0.22)', '#1d4ed8', 3.2);
+
+        // 3. Draw Rotated Triangle A'B'C' (Deep Forest Green)
+        drawPolygon(imgScreen, 'rgba(4, 120, 87, 0.24)', '#047857', 3.2);
+
+        // 4. Draw Vertices & Coordinate Labels
+        const isOverlappingInit = Math.abs(state.angleDeg % 360) < 1e-6;
+
+        for (let i = 0; i < 3; i++) {
+          const key = keys[i];
+          const origCoord = showOrigCoords.checked
+            ? `(${formatNum(origWorld[i].x)}, ${formatNum(origWorld[i].y)})`
+            : '';
+          drawVertexBadge(
+            origScreen[i],
+            key,
+            origCoord,
+            '#1d4ed8',
+            state.hoveredTarget === key,
+            state.draggingTarget === key,
+            false
+          );
+
+          if (!isOverlappingInit) {
+            const imgCoord = showImgCoords.checked
+              ? `(${formatNum(imgWorld[i].x)}, ${formatNum(imgWorld[i].y)})`
+              : '';
+            drawVertexBadge(
+              imgScreen[i],
+              `${key}'`,
+              imgCoord,
+              '#047857',
+              false,
+              false,
+              true
+            );
+          }
+        }
+      }
+
+      // --- Pointer & Keyboard Interaction ---
+      function getPointerPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: e.clientX - rect.left,
+          y: e.clientY - rect.top,
+        };
+      }
+
+      function hitTestTarget(sx, sy) {
+        const hitRadius = 18;
+        for (const key of ['A', 'B', 'C']) {
+          const sp = worldToScreen(state.vertices[key].x, state.vertices[key].y);
+          if (Math.hypot(sx - sp.x, sy - sp.y) <= hitRadius) {
+            return key;
+          }
+        }
+        return null;
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        const pos = getPointerPos(e);
+        const hit = hitTestTarget(pos.x, pos.y);
+        if (hit) {
+          state.draggingTarget = hit;
+          canvas.setPointerCapture(e.pointerId);
+          canvas.style.cursor = 'grabbing';
+        } else {
+          state.draggingTarget = 'PAN';
+          state.panStart = { x: pos.x - state.panX, y: pos.y - state.panY };
+          canvas.setPointerCapture(e.pointerId);
+          canvas.style.cursor = 'grabbing';
+        }
+        draw();
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        const pos = getPointerPos(e);
+        if (state.draggingTarget === 'PAN') {
+          state.panX = pos.x - state.panStart.x;
+          state.panY = pos.y - state.panStart.y;
+          draw();
+          return;
+        }
+
+        if (state.draggingTarget) {
+          const worldPt = screenToWorld(pos.x, pos.y);
+          if (snapToggle.checked) {
+            worldPt.x = Math.round(worldPt.x);
+            worldPt.y = Math.round(worldPt.y);
+          } else {
+            worldPt.x = Math.round(worldPt.x * 10) / 10;
+            worldPt.y = Math.round(worldPt.y * 10) / 10;
+          }
+
+          if (['A', 'B', 'C'].includes(state.draggingTarget)) {
+            state.vertices[state.draggingTarget] = worldPt;
+            syncUI();
+          }
+          draw();
+          return;
+        }
+
+        const hit = hitTestTarget(pos.x, pos.y);
+        if (hit !== state.hoveredTarget) {
+          state.hoveredTarget = hit;
+          canvas.style.cursor = hit ? 'grab' : 'move';
+          draw();
+        }
+      });
+
+      function endPointerDrag(e) {
+        if (state.draggingTarget) {
+          state.draggingTarget = null;
+          if (e && e.pointerId !== undefined) {
+            try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+          }
+          canvas.style.cursor = state.hoveredTarget ? 'grab' : 'move';
+          draw();
+        }
+      }
+
+      canvas.addEventListener('pointerup', endPointerDrag);
+      canvas.addEventListener('pointercancel', endPointerDrag);
+
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+        state.pixelsPerUnit = Math.max(12, Math.min(120, state.pixelsPerUnit * factor));
+        syncUI();
+        draw();
+      }, { passive: false });
+
+      function setAngle(deg) {
+        state.angleDeg = deg % 360;
+        draw();
+      }
+
+      // Keyboard arrow keys
+      window.addEventListener('keydown', (e) => {
+        const tag = document.activeElement ? document.activeElement.tagName : '';
+        if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+
+        if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+          e.preventDefault();
+          // Left = +15° CCW, Right = -15° CW, Up = +90° CCW, Down = -90° CW
+          if (e.key === 'ArrowLeft') setAngle(state.angleDeg + 15);
+          if (e.key === 'ArrowRight') setAngle(state.angleDeg - 15);
+          if (e.key === 'ArrowUp') setAngle(state.angleDeg + 90);
+          if (e.key === 'ArrowDown') setAngle(state.angleDeg - 90);
+        }
+      });
+
+      // Display Toggles & Zoom Buttons
+      showOrigCoords.addEventListener('change', draw);
+      showImgCoords.addEventListener('change', draw);
+
+      zoomInBtn.addEventListener('click', () => {
+        state.pixelsPerUnit = Math.min(120, state.pixelsPerUnit * 1.2);
+        syncUI();
+        draw();
+      });
+
+      zoomOutBtn.addEventListener('click', () => {
+        state.pixelsPerUnit = Math.max(12, state.pixelsPerUnit / 1.2);
+        syncUI();
+        draw();
+      });
+
+      centerViewBtn.addEventListener('click', () => {
+        state.panX = 0;
+        state.panY = 0;
+        state.pixelsPerUnit = state.basePixelsPerUnit;
+        syncUI();
+        draw();
+      });
+
+      window.addEventListener('resize', resizeCanvas);
+
+      // Initialize application
+      syncUI();
+      resizeCanvas();
+    })();
+  </script>
+</body>
+</html>
