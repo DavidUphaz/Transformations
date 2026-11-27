@@ -23,14 +23,13 @@
     }
   </script>
   <style>
-    /* Clean full-height layout optimized for classroom whiteboards */
     body {
       font-family: 'Inter', sans-serif;
       background-color: #f8fafc;
       color: #0f172a;
     }
     canvas {
-      touch-action: none; /* Prevent browser scroll when dragging vertices on touchscreens */
+      touch-action: none;
       display: block;
       width: 100%;
       height: 100%;
@@ -46,32 +45,42 @@
         <!-- Symmetry Axes Icon -->
         <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
           <line x1="12" y1="2" x2="12" y2="22" stroke-dasharray="3 2" />
-          <rect x="5" y="5" width="14" height="14" rx="1" />
+          <polygon points="12 4 20 10 17 20 7 20 4 10" />
         </svg>
       </div>
       <div>
         <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 leading-tight">2D Lines of Symmetry</h1>
-        <p class="text-xs text-slate-500 hidden sm:block">Drag any vertex to skew the shape • Click any dashed line or "Fold Half" to fold</p>
+        <p class="text-xs text-slate-500 hidden sm:block">Choose number of sides for an exact regular polygon • Drag any vertex • Click a dashed axis to fold</p>
       </div>
     </div>
 
-    <!-- Shape Preset Selector & Quick Controls -->
+    <!-- Regular Polygon Side Selector & Quick Controls -->
     <div class="flex flex-wrap items-center gap-2 sm:gap-3">
-      <!-- Segmented Shape Selector -->
-      <div class="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200" role="group" aria-label="Shape presets">
-        <button id="shapeSquareBtn" class="px-3 py-1 rounded-lg text-xs sm:text-sm font-semibold transition">Square</button>
-        <button id="shapeRectBtn" class="px-3 py-1 rounded-lg text-xs sm:text-sm font-semibold transition">Rectangle</button>
-        <button id="shapeTriBtn" class="px-3 py-1 rounded-lg text-xs sm:text-sm font-semibold transition">Triangle</button>
+      <!-- Number of Sides Control -->
+      <div class="inline-flex items-center gap-2 bg-slate-100 px-2.5 py-1 rounded-xl border border-slate-200" role="group" aria-label="Number of polygon sides">
+        <span class="text-xs sm:text-sm font-semibold text-slate-700">Sides:</span>
+        <button id="decSidesBtn" aria-label="Decrease sides" class="w-7 h-7 flex items-center justify-center rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 font-bold text-base shadow-2xs transition cursor-pointer">−</button>
+        <input
+          id="sidesInput"
+          type="number"
+          min="3"
+          max="20"
+          value="5"
+          aria-label="Number of sides"
+          class="w-12 text-center font-mono font-bold text-sm bg-white border border-slate-300 rounded-lg py-1 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+        />
+        <button id="incSidesBtn" aria-label="Increase sides" class="w-7 h-7 flex items-center justify-center rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 font-bold text-base shadow-2xs transition cursor-pointer">+</button>
+        <span id="polygonNameLabel" class="text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md hidden md:inline-block">Regular Pentagon</span>
       </div>
 
       <!-- Live Symmetry Counter Badge -->
       <div id="symmetryCountBadge" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold border transition">
         <span id="symmetryCountDot" class="w-2.5 h-2.5 rounded-full"></span>
-        <span id="symmetryCountText">4 Axes of Symmetry</span>
+        <span id="symmetryCountText">5 Axes of Symmetry</span>
       </div>
 
       <!-- Fold Across Symmetry Axis Button -->
-      <button id="foldAxisBtn" class="inline-flex items-center gap-1.5 bg-amber-500 hover:bg-amber-600 disabled:bg-slate-200 disabled:text-slate-400 text-white px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition shadow-sm">
+      <button id="foldAxisBtn" class="inline-flex items-center gap-1.5 bg-amber-500 hover:bg-amber-600 disabled:bg-slate-200 disabled:text-slate-400 text-white px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition shadow-sm cursor-pointer">
         <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M12 3v18" stroke-dasharray="3 2" />
           <path d="M17 8l4 4-4 4" />
@@ -80,14 +89,9 @@
         <span id="foldAxisBtnText">Fold Half</span>
       </button>
 
-      <button id="resetShapeBtn" class="inline-flex items-center gap-1.5 bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-800 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition">
-        <span>Restore Shape</span>
+      <button id="resetShapeBtn" class="inline-flex items-center gap-1.5 bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-800 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer">
+        <span>Restore Regular Shape</span>
       </button>
-
-      <label class="inline-flex items-center gap-2 bg-slate-100 hover:bg-slate-200/70 transition px-3 py-1.5 rounded-lg cursor-pointer select-none text-xs sm:text-sm font-medium text-slate-700">
-        <input type="checkbox" id="snapToggle" checked class="rounded text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer">
-        <span>Snap to Grid</span>
-      </label>
     </div>
   </header>
 
@@ -102,11 +106,11 @@
 
         <!-- Floating Zoom & Center Controls (Bottom Right of Canvas) -->
         <div class="absolute bottom-3 right-3 flex items-center gap-1 bg-white/95 backdrop-blur-sm border border-slate-200 rounded-xl p-1 shadow-sm">
-          <button id="centerViewBtn" title="Center View" class="px-2 h-8 flex items-center justify-center rounded-lg hover:bg-slate-100 text-slate-700 font-semibold text-xs transition">Center</button>
+          <button id="centerViewBtn" title="Center View" class="px-2 h-8 flex items-center justify-center rounded-lg hover:bg-slate-100 text-slate-700 font-semibold text-xs transition cursor-pointer">Center</button>
           <div class="w-px h-4 bg-slate-200"></div>
-          <button id="zoomOutBtn" aria-label="Zoom out" class="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-slate-100 text-slate-700 font-bold text-lg transition">−</button>
+          <button id="zoomOutBtn" aria-label="Zoom out" class="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-slate-100 text-slate-700 font-bold text-lg transition cursor-pointer">−</button>
           <span id="zoomLevelText" class="text-xs font-mono text-slate-600 px-1.5 select-none">100%</span>
-          <button id="zoomInBtn" aria-label="Zoom in" class="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-slate-100 text-slate-700 font-bold text-lg transition">+</button>
+          <button id="zoomInBtn" aria-label="Zoom in" class="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-slate-100 text-slate-700 font-bold text-lg transition cursor-pointer">+</button>
         </div>
       </div>
 
@@ -132,8 +136,9 @@
   <script>
     /**
      * Interactive 2D Lines of Symmetry Explorer
-     * Computes exact geometric reflection symmetry axes for any polygon in real time
-     * and allows smooth half-folding across any active symmetry line.
+     * Generates mathematically exact regular N-gons (equal side lengths & equal interior angles)
+     * so all N reflection symmetry axes are always present, while letting users drag individual
+     * vertices freely (snapping to grid intersections only when dragged close to one).
      */
     (function () {
       // --- DOM Elements ---
@@ -141,14 +146,14 @@
       const ctx = canvas.getContext('2d');
       const canvasContainer = document.getElementById('canvasContainer');
 
-      // Buttons & Toggles
-      const shapeSquareBtn = document.getElementById('shapeSquareBtn');
-      const shapeRectBtn = document.getElementById('shapeRectBtn');
-      const shapeTriBtn = document.getElementById('shapeTriBtn');
+      // Controls
+      const decSidesBtn = document.getElementById('decSidesBtn');
+      const incSidesBtn = document.getElementById('incSidesBtn');
+      const sidesInput = document.getElementById('sidesInput');
+      const polygonNameLabel = document.getElementById('polygonNameLabel');
       const foldAxisBtn = document.getElementById('foldAxisBtn');
       const foldAxisBtnText = document.getElementById('foldAxisBtnText');
       const resetShapeBtn = document.getElementById('resetShapeBtn');
-      const snapToggle = document.getElementById('snapToggle');
       const showCoordsToggle = document.getElementById('showCoordsToggle');
       const showGhostFoldToggle = document.getElementById('showGhostFoldToggle');
       const centerViewBtn = document.getElementById('centerViewBtn');
@@ -161,33 +166,62 @@
       const symmetryCountDot = document.getElementById('symmetryCountDot');
       const symmetryCountText = document.getElementById('symmetryCountText');
 
-      const VERTEX_LABELS = ['A', 'B', 'C', 'D'];
-
-      // Symmetric Shape Presets
-      const PRESETS = {
-        square: [
-          { x: -3, y: 3 },
-          { x: 3, y: 3 },
-          { x: 3, y: -3 },
-          { x: -3, y: -3 },
-        ],
-        rectangle: [
-          { x: -5, y: 3 },
-          { x: 5, y: 3 },
-          { x: 5, y: -3 },
-          { x: -5, y: -3 },
-        ],
-        triangle: [
-          { x: 0, y: 4 * Math.sqrt(3) - 2 },
-          { x: 4, y: -2 },
-          { x: -4, y: -2 },
-        ],
+      const POLYGON_NAMES = {
+        3: 'Equilateral Triangle',
+        4: 'Square',
+        5: 'Regular Pentagon',
+        6: 'Regular Hexagon',
+        7: 'Regular Heptagon',
+        8: 'Regular Octagon',
+        9: 'Regular Nonagon',
+        10: 'Regular Decagon',
+        11: 'Regular Hendecagon',
+        12: 'Regular Dodecagon',
       };
+
+      function getPolygonName(n) {
+        return POLYGON_NAMES[n] || `Regular ${n}-gon`;
+      }
+
+      function getVertexLabel(index) {
+        if (index < 26) {
+          return String.fromCharCode(65 + index);
+        }
+        return `V${index + 1}`;
+      }
+
+      /**
+       * Generates vertices for an exact regular `n`-sided polygon (all sides equal length,
+       * all interior angles equal) centered at (0, 0) so all `n` lines of symmetry appear.
+       * For n = 4 (Square), exact integer grid vertices (-4,4), (4,4), (4,-4), (-4,-4) are used.
+       */
+      function createRegularPolygon(n) {
+        if (n === 4) {
+          return [
+            { x: -4, y: 4 },
+            { x: 4, y: 4 },
+            { x: 4, y: -4 },
+            { x: -4, y: -4 },
+          ];
+        }
+
+        const radius = 4.5;
+        const startAngle = Math.PI / 2;
+        const pts = [];
+        for (let i = 0; i < n; i++) {
+          const theta = startAngle - (2 * Math.PI * i) / n;
+          pts.push({
+            x: radius * Math.cos(theta),
+            y: radius * Math.sin(theta),
+          });
+        }
+        return pts;
+      }
 
       // --- Application State ---
       const state = {
-        activePreset: 'square',
-        vertices: PRESETS.square.map((v) => ({ ...v })),
+        numSides: 5,
+        vertices: createRegularPolygon(5),
         symmetryAxes: [],
         // Fold state
         selectedAxisIdx: 0,
@@ -201,7 +235,7 @@
         panX: 0,
         panY: 0,
         // Interaction state
-        draggingIdx: null, // index in state.vertices, or 'PAN'
+        draggingIdx: null,
         hoveredIdx: null,
         panStart: { x: 0, y: 0 },
       };
@@ -232,9 +266,6 @@
         return Object.is(rounded, -0) ? '0' : Number(rounded).toString();
       }
 
-      /**
-       * Computes polygon centroid (area-weighted, falling back to vertex average if degenerate).
-       */
       function getPolygonCentroid(pts) {
         const n = pts.length;
         let area2 = 0;
@@ -258,9 +289,6 @@
         };
       }
 
-      /**
-       * Reflects a point P across a line passing through `linePt` with unit direction `dir`.
-       */
       function reflectAcrossLine(pt, linePt, dir) {
         const vx = pt.x - linePt.x;
         const vy = pt.y - linePt.y;
@@ -282,7 +310,6 @@
 
         const centroid = getPolygonCentroid(pts);
 
-        // Reject degenerate/self-intersecting or zero-area polygons
         let doubleArea = 0;
         for (let i = 0; i < n; i++) {
           const p0 = pts[i];
@@ -291,7 +318,7 @@
         }
         if (Math.abs(doubleArea) < 0.05) return [];
 
-        // Gather candidate axis anchor points: all vertices + all edge midpoints
+        // Candidate axis anchor points: all vertices + all edge midpoints
         const anchors = [];
         for (let i = 0; i < n; i++) {
           anchors.push({ x: pts[i].x, y: pts[i].y });
@@ -314,20 +341,17 @@
           dx /= len;
           dy /= len;
 
-          // Normalize direction to upper/right half-plane so opposite directions match
           if (dy < -1e-6 || (Math.abs(dy) <= 1e-6 && dx < 0)) {
             dx = -dx;
             dy = -dy;
           }
 
-          // Deduplicate candidate directions
           const alreadyTested = uniqueDirs.some(
             (u) => Math.abs(u.x * dy - u.y * dx) < 1e-4
           );
           if (alreadyTested) continue;
           uniqueDirs.push({ x: dx, y: dy });
 
-          // Check if reflecting every vertex across (centroid, dir) lands on an existing vertex
           const used = new Array(n).fill(false);
           const pairs = [];
           let isSymmetric = true;
@@ -335,10 +359,14 @@
           for (let i = 0; i < n; i++) {
             const refl = reflectAcrossLine(pts[i], centroid, { x: dx, y: dy });
             let matchIdx = -1;
+            let bestDist = tol;
             for (let j = 0; j < n; j++) {
-              if (!used[j] && Math.hypot(refl.x - pts[j].x, refl.y - pts[j].y) < tol) {
-                matchIdx = j;
-                break;
+              if (!used[j]) {
+                const d = Math.hypot(refl.x - pts[j].x, refl.y - pts[j].y);
+                if (d < bestDist) {
+                  bestDist = d;
+                  matchIdx = j;
+                }
               }
             }
             if (matchIdx === -1) {
@@ -351,7 +379,6 @@
             }
           }
 
-          // Also verify edge midpoints map cleanly so non-convex/crossed quads don't false-positive
           if (isSymmetric) {
             const midpoints = [];
             for (let i = 0; i < n; i++) {
@@ -382,7 +409,6 @@
           }
         }
 
-        // Sort axes stably by angle so selection index stays predictable
         validAxes.sort((a, b) => Math.atan2(a.dir.y, a.dir.x) - Math.atan2(b.dir.y, b.dir.x));
         return validAxes;
       }
@@ -400,31 +426,15 @@
           state.selectedAxisIdx = 0;
         }
 
-        // Update Fold button state
+        sidesInput.value = state.numSides;
+        polygonNameLabel.textContent = getPolygonName(state.numSides);
+
         foldAxisBtn.disabled = count === 0;
         foldAxisBtnText.textContent = state.isFolded ? 'Unfold Shape' : 'Fold Half';
 
         const zoomPct = Math.round((state.pixelsPerUnit / state.basePixelsPerUnit) * 100);
         zoomLevelText.textContent = `${zoomPct}%`;
 
-        // Update active button styling
-        const activeBtnClasses = ['bg-blue-600', 'text-white', 'shadow-xs'];
-        const inactiveBtnClasses = ['text-slate-700', 'hover:bg-white/70'];
-        [
-          { btn: shapeSquareBtn, key: 'square' },
-          { btn: shapeRectBtn, key: 'rectangle' },
-          { btn: shapeTriBtn, key: 'triangle' },
-        ].forEach(({ btn, key }) => {
-          if (state.activePreset === key) {
-            btn.classList.remove(...inactiveBtnClasses);
-            btn.classList.add(...activeBtnClasses);
-          } else {
-            btn.classList.remove(...activeBtnClasses);
-            btn.classList.add(...inactiveBtnClasses);
-          }
-        });
-
-        // Update live symmetry count badge
         if (count > 0) {
           symmetryCountBadge.className =
             'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold border bg-emerald-50 text-emerald-900 border-emerald-300 transition';
@@ -480,7 +490,6 @@
         const startX = origin.x % pixelStep;
         const startY = origin.y % pixelStep;
 
-        // Crisp high-contrast grid lines for whiteboard projection
         ctx.save();
         ctx.strokeStyle = '#cbd5e1';
         ctx.lineWidth = 1.25;
@@ -496,7 +505,6 @@
         ctx.stroke();
         ctx.restore();
 
-        // Subtle axes lines so the shape & symmetry lines remain the primary focus
         ctx.save();
         ctx.strokeStyle = '#64748b';
         ctx.lineWidth = 1.8;
@@ -542,10 +550,6 @@
         ctx.restore();
       }
 
-      /**
-       * Clips a simple polygon against a half-plane defined by `linePt` and unit normal `normal`
-       * keeping points where (p - linePt) · normal >= 0 (Sutherland-Hodgman algorithm).
-       */
       function clipPolygonHalfPlane(pts, linePt, normal) {
         const result = [];
         const n = pts.length;
@@ -569,27 +573,20 @@
         return result;
       }
 
-      /**
-       * Folds a world point toward its mirror image across `axis` using a 3D hinge projection
-       * parameterized by `progress` in [0, 1] (0 = flat, 0.5 = 90° upright, 1 = 180° flat onto other half).
-       */
       function foldPoint3D(pt, axis, progress) {
         const theta = progress * Math.PI;
         const cosT = Math.cos(theta);
         const sinT = Math.sin(theta);
 
-        // Unit normal perpendicular to the fold axis
         const nx = -axis.dir.y;
         const ny = axis.dir.x;
 
         const vx = pt.x - axis.point.x;
         const vy = pt.y - axis.point.y;
 
-        // Parallel component along hinge stays fixed; perpendicular component rotates by cos(theta)
         const parallel = vx * axis.dir.x + vy * axis.dir.y;
         const perp = vx * nx + vy * ny;
 
-        // Slight perspective foreshortening lift along hinge as flap rises to 90°
         const lift = sinT * Math.abs(perp) * 0.14;
 
         return {
@@ -600,7 +597,6 @@
 
       function drawSymmetryAxis(axis, idx, width, height) {
         const screenPt = worldToScreen(axis.point.x, axis.point.y);
-        // Convert world direction (dx, dy) to screen direction (dx, -dy)
         const sdx = axis.dir.x;
         const sdy = -axis.dir.y;
         const span = Math.hypot(width, height) * 1.2;
@@ -613,7 +609,6 @@
         const isSelected = idx === state.selectedAxisIdx;
         const isHovered = idx === state.hoveredAxisIdx;
 
-        // Draw glowing highlight underlay + bold dashed amber symmetry line
         ctx.save();
         ctx.strokeStyle = isSelected
           ? 'rgba(217, 119, 6, 0.30)'
@@ -635,7 +630,6 @@
         ctx.stroke();
         ctx.restore();
 
-        // Optionally draw subtle dotted chords connecting mirrored vertex pairs
         if (showGhostFoldToggle.checked && axis.pairs.length > 0 && state.foldProgress < 0.05) {
           ctx.save();
           ctx.setLineDash([3, 4]);
@@ -680,7 +674,7 @@
         const boxX = screenPt.x + 11;
         const boxY = screenPt.y - 28;
 
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
         ctx.strokeStyle = color;
         ctx.lineWidth = 1.8;
         ctx.beginPath();
@@ -715,11 +709,10 @@
           const normal = { x: -activeAxis.dir.y, y: activeAxis.dir.x };
           const negNormal = { x: -normal.x, y: -normal.y };
 
-          // Stationary half (normal >= 0) & Folding half (normal <= 0)
           const fixedHalfWorld = clipPolygonHalfPlane(state.vertices, activeAxis.point, normal);
           const movingHalfWorld = clipPolygonHalfPlane(state.vertices, activeAxis.point, negNormal);
 
-          // Ghost outline of original full shape so students see the unfolded boundary
+          // Ghost outline of original full shape
           ctx.save();
           ctx.setLineDash([5, 5]);
           ctx.beginPath();
@@ -733,7 +726,7 @@
           ctx.stroke();
           ctx.restore();
 
-          // Draw stationary half (Cobalt Blue)
+          // Stationary half (Cobalt Blue)
           if (fixedHalfWorld.length >= 3) {
             const fixedScreen = fixedHalfWorld.map((p) => worldToScreen(p.x, p.y));
             ctx.save();
@@ -751,7 +744,7 @@
             ctx.restore();
           }
 
-          // Draw animated folded flap (Emerald Green overlay so overlap is crystal clear)
+          // Animated folded flap (Emerald Green)
           if (movingHalfWorld.length >= 3) {
             const foldedScreen = movingHalfWorld
               .map((p) => foldPoint3D(p, activeAxis, state.foldProgress))
@@ -772,7 +765,7 @@
             ctx.restore();
           }
         } else {
-          // Standard flat shape polygon
+          // Standard flat polygon
           ctx.save();
           ctx.beginPath();
           ctx.moveTo(screenPts[0].x, screenPts[0].y);
@@ -819,7 +812,7 @@
             : '';
           drawVertexBadge(
             screenPts[i],
-            VERTEX_LABELS[i],
+            getVertexLabel(i),
             coordText,
             vertexColor,
             state.hoveredIdx === i,
@@ -857,7 +850,6 @@
           const p0 = worldToScreen(axis.point.x, axis.point.y);
           const sdx = axis.dir.x;
           const sdy = -axis.dir.y;
-          // Perpendicular distance from (sx, sy) to line through p0 with unit direction (sdx, sdy)
           const dist = Math.abs((sx - p0.x) * sdy - (sy - p0.y) * sdx);
           if (dist < bestDist) {
             bestDist = dist;
@@ -884,7 +876,6 @@
         function step(now) {
           const elapsed = now - startTime;
           const t = Math.min(1, elapsed / duration);
-          // Smooth ease-in-out cubic
           const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
           state.foldProgress = start + (end - start) * eased;
           draw();
@@ -902,7 +893,6 @@
         const pos = getPointerPos(e);
         const hitV = hitTestVertex(pos.x, pos.y);
         if (hitV !== null) {
-          // Unfold immediately if user starts skewing a vertex
           if (state.isFolded || state.foldProgress > 0) {
             if (state.foldAnimId) cancelAnimationFrame(state.foldAnimId);
             state.isFolded = false;
@@ -946,15 +936,14 @@
 
         if (typeof state.draggingIdx === 'number') {
           const worldPt = screenToWorld(pos.x, pos.y);
-          if (snapToggle.checked) {
-            worldPt.x = Math.round(worldPt.x);
-            worldPt.y = Math.round(worldPt.y);
-          } else {
-            worldPt.x = Math.round(worldPt.x * 10) / 10;
-            worldPt.y = Math.round(worldPt.y * 10) / 10;
-          }
-          state.vertices[state.draggingIdx].x = worldPt.x;
-          state.vertices[state.draggingIdx].y = worldPt.y;
+          // Snap lightly when very close to an integer grid intersection so students can still form symmetric grid shapes easily
+          const nearestX = Math.round(worldPt.x);
+          const nearestY = Math.round(worldPt.y);
+          const snapTol = 0.18;
+          const finalX = Math.abs(worldPt.x - nearestX) < snapTol ? nearestX : Math.round(worldPt.x * 20) / 20;
+          const finalY = Math.abs(worldPt.y - nearestY) < snapTol ? nearestY : Math.round(worldPt.y * 20) / 20;
+          state.vertices[state.draggingIdx].x = Object.is(finalX, -0) ? 0 : finalX;
+          state.vertices[state.draggingIdx].y = Object.is(finalY, -0) ? 0 : finalY;
           updateSymmetryStatus();
           draw();
           return;
@@ -993,22 +982,31 @@
         draw();
       }, { passive: false });
 
-      function loadPreset(presetKey) {
+      function setPolygonSides(newSides) {
+        const clamped = Math.max(3, Math.min(20, Math.round(Number(newSides) || 3)));
         if (state.foldAnimId) cancelAnimationFrame(state.foldAnimId);
         state.isFolded = false;
         state.foldProgress = 0;
         state.selectedAxisIdx = 0;
-        state.activePreset = presetKey;
-        state.vertices = PRESETS[presetKey].map((v) => ({ ...v }));
+        state.numSides = clamped;
+        state.vertices = createRegularPolygon(clamped);
         updateSymmetryStatus();
         draw();
       }
 
-      shapeSquareBtn.addEventListener('click', () => loadPreset('square'));
-      shapeRectBtn.addEventListener('click', () => loadPreset('rectangle'));
-      shapeTriBtn.addEventListener('click', () => loadPreset('triangle'));
+      decSidesBtn.addEventListener('click', () => setPolygonSides(state.numSides - 1));
+      incSidesBtn.addEventListener('click', () => setPolygonSides(state.numSides + 1));
+      sidesInput.addEventListener('change', (e) => setPolygonSides(e.target.value));
+      sidesInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          setPolygonSides(e.target.value);
+          sidesInput.blur();
+        }
+      });
+
       foldAxisBtn.addEventListener('click', () => animateFold(!state.isFolded));
-      resetShapeBtn.addEventListener('click', () => loadPreset(state.activePreset));
+      resetShapeBtn.addEventListener('click', () => setPolygonSides(state.numSides));
 
       window.addEventListener('keydown', (e) => {
         const tag = document.activeElement ? document.activeElement.tagName : '';
