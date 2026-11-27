@@ -51,10 +51,10 @@
         <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 leading-tight">2D Triangle Translation</h1>
         <p class="text-xs text-slate-600 flex items-center gap-1.5 mt-0.5">
           <kbd class="px-1.5 py-0.5 text-[11px] font-mono font-bold bg-slate-100 border border-slate-300 rounded text-slate-800">Tab</kbd>
-          <span>switch vertex (None → A' → B' → C')</span>
+          <span>switch selection (None → A' → B' → C' → All)</span>
           <span class="text-slate-300">•</span>
           <kbd class="px-1.5 py-0.5 text-[11px] font-mono font-bold bg-slate-100 border border-slate-300 rounded text-slate-800">← ↑ ↓ →</kbd>
-          <span>move active vertex</span>
+          <span>move selection</span>
           <span class="text-slate-300">•</span>
           <kbd class="px-1.5 py-0.5 text-[11px] font-mono font-bold bg-slate-100 border border-slate-300 rounded text-slate-800">R</kbd>
           <span>reset</span>
@@ -73,7 +73,7 @@
       <!-- Live Congruence Status Pill -->
       <div id="statusPill" class="px-3.5 py-1.5 rounded-xl border text-xs sm:text-sm font-bold flex items-center gap-2 transition-colors bg-slate-100 border-slate-300 text-slate-800">
         <span id="statusDot" class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
-        <span id="statusText">Press Tab to select A', B', or C'</span>
+        <span id="statusText">Press Tab to select A', B', C', or All</span>
       </div>
 
       <button id="resetBtn" tabindex="-1" class="inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-medium transition shadow-sm cursor-pointer">
@@ -100,7 +100,7 @@
       const resetBtn = document.getElementById('resetBtn');
 
       const VERTICES = ['A', 'B', 'C'];
-      const CYCLE_ORDER = [null, 'A', 'B', 'C']; // Starts with None (null)
+      const CYCLE_ORDER = [null, 'A', 'B', 'C', 'ALL']; // None -> A' -> B' -> C' -> All
 
       const state = {
         orig: {
@@ -113,7 +113,7 @@
           B: { x: 3, y: 6 },
           C: { x: 6, y: 2 },
         },
-        activeIdx: 0, // 0 -> None, 1 -> A', 2 -> B', 3 -> C'
+        activeIdx: 0, // 0 -> None, 1 -> A', 2 -> B', 3 -> C', 4 -> All
         pixelsPerUnit: 40,
         panX: 0,
         panY: 0,
@@ -122,7 +122,7 @@
         panStart: { x: 0, y: 0 },
       };
 
-      function getActiveVertex() {
+      function getActiveSelection() {
         return CYCLE_ORDER[state.activeIdx];
       }
 
@@ -161,12 +161,15 @@
       }
 
       function updateStatus() {
-        const activeKey = getActiveVertex();
-        if (activeKey === null) {
+        const activeSel = getActiveSelection();
+        if (activeSel === null) {
           activeVertexLabel.textContent = 'None';
           activeVertexLabel.className = 'font-mono text-base text-slate-300';
+        } else if (activeSel === 'ALL') {
+          activeVertexLabel.textContent = 'All (A\'B\'C\')';
+          activeVertexLabel.className = 'font-mono text-base text-emerald-300';
         } else {
-          activeVertexLabel.textContent = `${activeKey}'`;
+          activeVertexLabel.textContent = `${activeSel}'`;
           activeVertexLabel.className = 'font-mono text-base text-amber-300';
         }
 
@@ -176,9 +179,13 @@
           statusPill.className =
             'px-3.5 py-1.5 rounded-xl border text-xs sm:text-sm font-bold flex items-center gap-2 transition-colors bg-slate-100 border-slate-300 text-slate-800';
           statusDot.className = 'w-2.5 h-2.5 rounded-full bg-slate-500';
-          statusText.textContent = activeKey === null
-            ? "Press Tab to select A', B', or C'"
-            : `Use Arrow keys to move ${activeKey}', Tab to switch`;
+          if (activeSel === null) {
+            statusText.textContent = "Press Tab to select A', B', C', or All";
+          } else if (activeSel === 'ALL') {
+            statusText.textContent = "Use Arrow keys to move entire shape, Tab to switch";
+          } else {
+            statusText.textContent = `Use Arrow keys to move ${activeSel}', Tab to switch`;
+          }
         } else if (isTranslatedIdentical) {
           const shiftLabel = `(${formatSigned(shifts[0].dx)}, ${formatSigned(shifts[0].dy)})`;
           statusPill.className =
@@ -416,7 +423,7 @@
         const origScreen = VERTICES.map((k) => worldToScreen(state.orig[k].x, state.orig[k].y));
         const imgScreen = VERTICES.map((k) => worldToScreen(state.img[k].x, state.img[k].y));
         const { allAtOrigin, isTranslatedIdentical } = evaluateTranslation();
-        const activeKey = getActiveVertex();
+        const activeSel = getActiveSelection();
 
         // 1. Draw translation rays (AA', BB', CC') whenever a vertex has moved
         for (let i = 0; i < 3; i++) {
@@ -440,13 +447,13 @@
         // 2. Draw Original Triangle ABC (Cobalt Blue)
         drawPolygon(origScreen, 'rgba(29, 78, 216, 0.20)', '#1d4ed8', 3.2);
 
-        // 3. Draw Image Triangle A'B'C' if any vertex has moved
-        if (!allAtOrigin) {
+        // 3. Draw Image Triangle A'B'C' if any vertex has moved or ALL is selected
+        if (!allAtOrigin || activeSel === 'ALL') {
           drawPolygon(
             imgScreen,
             isTranslatedIdentical ? 'rgba(4, 120, 87, 0.24)' : 'rgba(217, 119, 6, 0.22)',
             isTranslatedIdentical ? '#047857' : '#d97706',
-            3.2
+            activeSel === 'ALL' ? 4 : 3.2
           );
         }
 
@@ -466,10 +473,10 @@
         // 5. Draw Image Vertices A', B', C'
         for (let i = 0; i < 3; i++) {
           const k = VERTICES[i];
-          const isSelected = activeKey === k;
+          const isSelected = activeSel === k || activeSel === 'ALL';
           const hasMoved = state.img[k].x !== state.orig[k].x || state.img[k].y !== state.orig[k].y;
 
-          // Show the selected vertex badge (when not None), plus any vertex that has already moved
+          // Show the selected vertex badge(s), plus any vertex that has already moved
           if (isSelected || hasMoved) {
             const color = isTranslatedIdentical ? '#047857' : (isSelected ? '#b45309' : '#047857');
             drawVertexBadge(
@@ -579,7 +586,7 @@
         // Leave Alt/Ctrl/Meta shortcuts (like Alt+ArrowLeft Back) untouched
         if (e.altKey || e.ctrlKey || e.metaKey) return;
 
-        // Tab / Shift+Tab cycles active vertex None -> A' -> B' -> C'
+        // Tab / Shift+Tab cycles selection None -> A' -> B' -> C' -> All
         if (e.key === 'Tab') {
           e.preventDefault();
           const dir = e.shiftKey ? -1 : 1;
@@ -589,15 +596,21 @@
           return;
         }
 
-        // Arrow keys move the currently selected vertex by 1 grid unit (no-op when None is selected)
+        // Arrow keys move the selected vertex (or all vertices if 'ALL' is selected) by 1 grid unit
         if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
-          const k = getActiveVertex();
-          if (k === null) return;
+          const sel = getActiveSelection();
+          if (sel === null) return;
           e.preventDefault();
-          if (e.key === 'ArrowLeft') state.img[k].x -= 1;
-          if (e.key === 'ArrowRight') state.img[k].x += 1;
-          if (e.key === 'ArrowUp') state.img[k].y += 1;
-          if (e.key === 'ArrowDown') state.img[k].y -= 1;
+
+          const dx = e.key === 'ArrowLeft' ? -1 : (e.key === 'ArrowRight' ? 1 : 0);
+          const dy = e.key === 'ArrowUp' ? 1 : (e.key === 'ArrowDown' ? -1 : 0);
+
+          const targets = sel === 'ALL' ? VERTICES : [sel];
+          for (const k of targets) {
+            state.img[k].x += dx;
+            state.img[k].y += dy;
+          }
+
           updateStatus();
           draw();
           return;
