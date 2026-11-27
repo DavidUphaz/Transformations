@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="he" dir="rtl">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -9,20 +9,19 @@
 </head>
 <body class="min-h-screen bg-slate-50 flex items-center justify-center p-4 sm:p-8">
 
-  <!-- Minimal grid displaying only the 4 clickable PNG images at native (non-upscaled) size -->
   <main class="max-w-6xl w-full">
-    <div id="cardsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-6 place-items-center">
-      <!-- Image links injected dynamically -->
+    <div id="cardsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <!-- Text cards injected dynamically -->
     </div>
   </main>
 
   <script>
     (function () {
       const MODULES = [
-        { file: '1.html', image: '1.png' },
-        { file: '2.html', image: '2.png' },
-        { file: '3.html', image: '3.png' },
-        { file: '4.html', image: '4.png' }
+        { file: 'translate.html', label: 'הזזה' },
+        // { file: 'rotate.html', label: 'סיבוב' },
+        { file: 'reflect.html', label: 'שיקוף' },
+        { file: 'symmetry.html', label: 'סימטריה' }
       ];
 
       const cardsGrid = document.getElementById('cardsGrid');
@@ -31,16 +30,9 @@
         const link = document.createElement('a');
         link.href = mod.file;
         link.className =
-          'inline-flex items-center justify-center bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-lg hover:border-blue-400 transition-all';
+          'w-full h-48 sm:h-64 flex items-center justify-center bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-lg hover:border-blue-400 hover:text-blue-600 text-slate-800 text-5xl sm:text-6xl font-bold transition-all';
 
-        link.innerHTML = `
-          <img
-            src="${mod.image}"
-            alt="${mod.file}"
-            onerror="this.onerror=null;this.src='https://placehold.co/640x360/f1f5f9/334155?text=${encodeURIComponent(mod.image)}';"
-            class="max-w-full h-auto block"
-          />
-        `;
+        link.textContent = mod.label;
 
         cardsGrid.appendChild(link);
       });
