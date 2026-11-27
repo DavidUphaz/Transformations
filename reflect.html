@@ -288,25 +288,25 @@
         ctx.stroke();
 
         const fullText = coordText ? `${label} ${coordText}` : label;
-        ctx.font = '700 13px "JetBrains Mono", monospace';
+        ctx.font = '700 26px "JetBrains Mono", monospace';
         const textWidth = ctx.measureText(fullText).width;
-        const padX = 8;
+        const padX = 12;
         const boxW = textWidth + padX * 2;
-        const boxH = 24;
-        const boxX = screenPt.x + 11;
-        const boxY = isImage ? screenPt.y + 6 : screenPt.y - 28;
+        const boxH = 40;
+        const boxX = screenPt.x + 13;
+        const boxY = isImage ? screenPt.y + 8 : screenPt.y - 46;
 
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
         ctx.strokeStyle = color;
-        ctx.lineWidth = 1.8;
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.roundRect(boxX, boxY, boxW, boxH, 6);
+        ctx.roundRect(boxX, boxY, boxW, boxH, 8);
         ctx.fill();
         ctx.stroke();
 
         ctx.fillStyle = color;
         ctx.textBaseline = 'middle';
-        ctx.fillText(fullText, boxX + padX, boxY + boxH / 2 + 0.5);
+        ctx.fillText(fullText, boxX + padX, boxY + boxH / 2 + 1);
 
         ctx.restore();
       }
